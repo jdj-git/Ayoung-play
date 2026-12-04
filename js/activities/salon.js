@@ -1,0 +1,482 @@
+import { speak, pick } from '../speech.js';
+import { sfx } from '../sfx.js';
+import { celebrate } from '../ui.js';
+import { markDone } from '../stats.js';
+import { NAME_I, CALL } from '../config.js';
+import {
+  drawCharacter, defaultState, thumb, itemColor, shade,
+  WARDROBE, CLOTH_COLORS, HAIR_COLORS, HAIR_LENGTHS, HAIR_SEGS,
+} from './salon/character.js';
+import { sceneSvg } from './salon/scenes.js';
+import { ICONS } from './salon/icons.js';
+
+const KEY = 'ayoung-salon-v1';
+const VIEWS = {
+  salon: [40, 30, 320, 450],
+  makeup: [92, 62, 216, 236],
+  dress: [-10, 20, 420, 630],
+  party: [-70, 10, 540, 640],
+};
+const STEPS = [
+  { id: 'salon', emoji: '✂️', label: '미용실', say: `${NAME_I} 미용실에 온 걸 환영해요! 가위랑 붓이랑 드라이기로 머리를 꾸며 봐요.` },
+  { id: 'makeup', emoji: '💄', label: '화장', say: '예쁘게 화장해 볼까? 도구를 고르고 얼굴을 톡 눌러 봐!' },
+  { id: 'dress', emoji: '👗', label: '옷장', say: '드레스룸이에요! 오른쪽에서 입고 싶은 옷을 골라 봐.' },
+  { id: 'party', emoji: '🎉', label: '파티', say: `와아! ${NAME_I} 공주님, 파티에 온 걸 환영해요!` },
+];
+// 도구 끝이 손가락 위치에 오도록
+const ANCHOR = { scissors: [90, 12], brush: [92, 8], dryer: [94, 34], iron: [80, 15], grow: [72, 12] };
+
+const MAKEUP_COLORS = {
+  blush: [['복숭아', '#ffa3bd'], ['딸기', '#ff7a9a'], ['살구', '#ffb38a'], ['라벤더', '#d4a5ff']],
+  lip: [['딸기', '#f2879a'], ['체리', '#e8455f'], ['복숭아', '#ffa98a'], ['분홍', '#ff8fc7'], ['보라', '#c38cff']],
+  eye: [['보라', '#c9a7ff'], ['분홍', '#ff9fcf'], ['하늘', '#8fd3ff'], ['민트', '#8fe3c8'], ['금빛', '#ffd95e']],
+};
+const STICKERS = ['💖', '⭐', '🌸', '🦋', '🍓', '✨', '🌈', '🐶'];
+
+function load() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY));
+    if (s && s.hair && s.makeup && s.outfit) return s;
+  } catch { /* 처음이면 기본값 */ }
+  return defaultState();
+}
+
+export default {
+  id: 'doll',
+  title: '미용실 & 드레스룸 💇‍♀️',
+  intro: STEPS[0].say,
+  mount({ stage, tools }) {
+    const state = load();
+    let mode = 'salon';
+    let tool = null;
+    let brushColor = '#ff8fc7';
+    let makeColor = { blush: '#ff7a9a', lip: '#e8455f', eye: '#c9a7ff' };
+    let sticker = '💖';
+    let view = [...VIEWS.salon];
+
+    const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* 저장 못 해도 계속 */ } };
+
+    // ---------- 놀이판 ----------
+    stage.classList.add('salon-stage');
+    stage.innerHTML = `<div class="scene"></div>
+      <svg class="charsvg" preserveAspectRatio="xMidYMid meet"></svg>
+      <div class="fx"></div>`;
+    const sceneEl = stage.querySelector('.scene');
+    const svg = stage.querySelector('.charsvg');
+    const fx = stage.querySelector('.fx');
+    const ghost = document.createElement('div');
+    ghost.className = 'toolghost';
+    ghost.hidden = true;
+    document.body.appendChild(ghost);
+
+    function render() {
+      svg.innerHTML = drawCharacter(state, mode);
+      svg.setAttribute('viewBox', view.join(' '));
+    }
+
+    let anim = 0;
+    function animateView(target) {
+      cancelAnimationFrame(anim);
+      const from = [...view];
+      const t0 = performance.now();
+      const step = (t) => {
+        const k = Math.min(1, (t - t0) / 450);
+        const e = 1 - Math.pow(1 - k, 3);
+        view = from.map((v, i) => v + (target[i] - v) * e);
+        svg.setAttribute('viewBox', view.join(' '));
+        if (k < 1) anim = requestAnimationFrame(step);
+      };
+      anim = requestAnimationFrame(step);
+    }
+
+    // ---------- 효과 ----------
+    function fxAt(x, y, html, cls, life = 1200) {
+      const r = stage.getBoundingClientRect();
+      const d = document.createElement('div');
+      d.className = cls;
+      d.style.left = x - r.left + 'px';
+      d.style.top = y - r.top + 'px';
+      d.innerHTML = html;
+      fx.appendChild(d);
+      setTimeout(() => d.remove(), life);
+      return d;
+    }
+    function snippets(x, y, color) {
+      for (let i = 0; i < 7; i++) {
+        const d = fxAt(x + (Math.random() - 0.5) * 50, y + (Math.random() - 0.5) * 20, '', 'snip', 1300);
+        d.style.background = color;
+        d.style.setProperty('--dx', (Math.random() - 0.5) * 80 + 'px');
+        d.style.setProperty('--rot', Math.random() * 360 + 'deg');
+        d.style.animationDelay = Math.random() * 0.15 + 's';
+      }
+    }
+    function sparkleAt(x, y, n = 5) {
+      for (let i = 0; i < n; i++) {
+        const d = fxAt(x + (Math.random() - 0.5) * 70, y + (Math.random() - 0.5) * 70, pick(['✨', '⭐', '💖']), 'spark', 900);
+        d.style.animationDelay = Math.random() * 0.2 + 's';
+      }
+    }
+    function bounce() {
+      svg.querySelector('.char')?.animate?.(
+        [{ transform: 'translateY(0)' }, { transform: 'translateY(-8px)' }, { transform: 'translateY(0)' }],
+        { duration: 300 },
+      );
+    }
+
+    // ---------- 머리 / 화장 ----------
+    const h = state.hair;
+    let lastCut = 0, lastPos = null, dryDist = 0, lastSay = 0;
+    const sayOnce = (t, gap = 1500) => { const n = Date.now(); if (n - lastSay > gap) { lastSay = n; speak(t); } };
+
+    function toSvgPoint(x, y) {
+      const p = svg.createSVGPoint();
+      p.x = x; p.y = y;
+      return p.matrixTransform(svg.getScreenCTM().inverse());
+    }
+
+    function handlePoint(x, y, first) {
+      const el = document.elementFromPoint(x, y);
+      const seg = el?.closest?.('[data-seg]');
+      const moved = lastPos ? Math.hypot(x - lastPos[0], y - lastPos[1]) : 0;
+      lastPos = [x, y];
+
+      if (mode === 'salon') {
+        if (!seg) return;
+        const id = seg.dataset.seg;
+        if (tool === 'scissors') {
+          if (Date.now() - lastCut < 450 || (!first && moved < 4)) return;
+          lastCut = Date.now();
+          if (h.len === 0) { sayOnce('이제 더 짧게는 못 해요!'); return; }
+          h.len -= 1;
+          sfx.snip();
+          snippets(x, y, h.colors[id]);
+          render(); save();
+          sayOnce(`싹둑! ${HAIR_LENGTHS[h.len].label}!`, 600);
+        } else if (tool === 'brush') {
+          if (h.colors[id] !== brushColor) {
+            h.colors[id] = brushColor;
+            sfx.pop();
+            sparkleAt(x, y, 2);
+            render(); save();
+            if (HAIR_SEGS.every((s) => h.colors[s] === brushColor)) sayOnce('머리 전체가 예쁘게 물들었어요!');
+          }
+        } else if (tool === 'dryer' || tool === 'iron') {
+          dryDist += moved;
+          if (Math.random() < 0.35) {
+            const w = fxAt(x + (tool === 'dryer' ? -40 : 0), y, tool === 'dryer' ? '〰️' : '✨', 'wind', 700);
+            w.style.setProperty('--dx', '-60px');
+          }
+          if (dryDist > 420) {
+            dryDist = 0;
+            const before = h.wave;
+            h.wave = Math.max(0, Math.min(2, h.wave + (tool === 'dryer' ? 1 : -1)));
+            if (h.wave !== before) {
+              sfx.sparkle();
+              render(); save(); bounce();
+              speak(tool === 'dryer' ? (h.wave === 2 ? '와! 뽀글뽀글 곱슬머리!' : '살랑살랑 웨이브 머리!') : (h.wave === 0 ? '쫙! 찰랑찰랑 생머리!' : '조금 펴졌어요!'));
+            }
+          }
+        } else if (tool === 'grow' && first) {
+          if (h.len >= HAIR_LENGTHS.length - 1) { sayOnce('이게 제일 긴 머리예요!'); return; }
+          h.len += 1;
+          sfx.sparkle();
+          sparkleAt(x, y, 7);
+          render(); save();
+          speak(`뿅! ${HAIR_LENGTHS[h.len].label}!`);
+        }
+        return;
+      }
+
+      if (mode === 'makeup' && first) {
+        const onFace = el?.closest?.('[data-zone=face]');
+        const m = state.makeup;
+        if (tool === 'wipe') {
+          Object.assign(m, defaultState().makeup);
+          sfx.swish(); render(); save();
+          speak('깨끗하게 지웠어요!');
+          return;
+        }
+        if (!onFace) { sayOnce('얼굴을 톡 눌러 봐!'); return; }
+        if (tool === 'blush') { m.blush = makeColor.blush; m.blushOn = true; speak('발그레 볼터치!'); }
+        else if (tool === 'lip') { m.lip = makeColor.lip; m.gloss = true; speak('반짝반짝 입술!'); }
+        else if (tool === 'eye') { m.eye = makeColor.eye; speak('눈에 반짝이!'); }
+        else if (tool === 'sticker') {
+          const p = toSvgPoint(x, y);
+          m.stickers = [...(m.stickers || []), { e: sticker, x: Math.round(p.x), y: Math.round(p.y) }].slice(-8);
+          speak('붙였다!');
+        } else return;
+        sfx.pop();
+        sparkleAt(x, y, 4);
+        render(); save();
+      }
+    }
+
+    stage.addEventListener('pointerdown', (e) => {
+      if (mode === 'dress' || mode === 'party') {
+        if (e.target.closest('.pup')) { sfx.pop(); speak('멍멍! 멍멍!'); return; }
+        if (e.target.closest('.char')) {
+          sfx.sparkle(); sparkleAt(e.clientX, e.clientY, 5); bounce();
+          sayOnce(pick([`${NAME_I} 정말 예쁘다!`, '빙글빙글 공주님!', '반짝반짝 멋져요!']), 800);
+        }
+        return;
+      }
+      if (!tool) { sayOnce('오른쪽에서 도구를 먼저 골라 봐!'); return; }
+      e.preventDefault();
+      lastPos = null;
+      showGhost(e.clientX, e.clientY);
+      if (tool === 'dryer') sfx.whoosh();
+      handlePoint(e.clientX, e.clientY, true);
+      const move = (ev) => {
+        showGhost(ev.clientX, ev.clientY);
+        handlePoint(ev.clientX, ev.clientY, false);
+        if (tool === 'dryer' && Math.random() < 0.08) sfx.whoosh();
+      };
+      const up = () => {
+        ghost.hidden = true;
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    });
+
+    function showGhost(x, y) {
+      const icon = ghostIcon();
+      if (!icon) return;
+      if (ghost.dataset.tool !== tool + brushColor) { ghost.innerHTML = icon; ghost.dataset.tool = tool + brushColor; }
+      const [ax, ay] = ANCHOR[tool] || [50, 50];
+      ghost.style.transform = `translate(${-ax}%, ${-ay}%)`;
+      ghost.style.left = x + 'px';
+      ghost.style.top = y + 'px';
+      ghost.hidden = false;
+    }
+    function ghostIcon() {
+      if (tool === 'brush') return ICONS.brush(brushColor);
+      if (['blush', 'lip', 'eye'].includes(tool)) return ICONS[tool](makeColor[tool]);
+      if (tool === 'sticker') return `<svg viewBox="0 0 64 64"><text x="32" y="44" font-size="36" text-anchor="middle">${sticker}</text></svg>`;
+      return ICONS[tool]?.() || '';
+    }
+
+    // ---------- 오른쪽 도구판 ----------
+    const stepRow = document.createElement('div');
+    stepRow.className = 'tabs steps';
+    const rail = document.createElement('div');
+    rail.className = 'rail';
+    tools.append(stepRow, rail);
+
+    const stepBtns = STEPS.map((s) => {
+      const b = document.createElement('button');
+      b.className = 'tab';
+      b.innerHTML = `<span class="tab-emoji">${s.emoji}</span><span>${s.label}</span>`;
+      b.addEventListener('click', () => { sfx.tap(); setMode(s.id, true); });
+      stepRow.appendChild(b);
+      return b;
+    });
+
+    /** 세로 패널: 누르면 아래로 펼쳐져요 */
+    function buildRail(items, openId) {
+      rail.innerHTML = '';
+      let open = openId;
+      const rows = items.map((it) => {
+        const wrap = document.createElement('div');
+        const b = document.createElement('button');
+        b.className = 'rbtn';
+        b.innerHTML = `<span class="ricon">${it.icon}</span><span class="rlabel">${it.label}</span>`;
+        const sub = document.createElement('div');
+        sub.className = 'rsub';
+        wrap.append(b, sub);
+        rail.appendChild(wrap);
+        b.addEventListener('click', () => {
+          sfx.tap();
+          open = open === it.id && it.expand ? null : it.id;
+          it.onSelect?.();
+          refresh();
+        });
+        return { it, b, sub };
+      });
+      function refresh() {
+        rows.forEach(({ it, b, sub }) => {
+          const on = it.id === open;
+          b.classList.toggle('on', !!(on || (it.active && it.active())));
+          sub.innerHTML = '';
+          sub.hidden = !(on && it.expand);
+          if (on && it.expand) it.expand(sub, refresh);
+        });
+        const openRow = rows.find((r) => r.it.id === open);
+        if (openRow && openRow.it.expand) openRow.b.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+      refresh();
+      return refresh;
+    }
+
+    function swatches(container, colors, current, onPick) {
+      const g = document.createElement('div');
+      g.className = 'sw-grid';
+      colors.forEach(([name, hex]) => {
+        const b = document.createElement('button');
+        b.className = 'swatch' + (hex === current ? ' on' : '');
+        b.style.background = `radial-gradient(circle at 35% 30%, ${shade(hex, 0.6)}, ${hex} 60%, ${shade(hex, -0.15)})`;
+        b.setAttribute('aria-label', name);
+        b.addEventListener('click', () => {
+          g.querySelectorAll('.swatch').forEach((x) => x.classList.remove('on'));
+          b.classList.add('on');
+          onPick(hex, name);
+        });
+        g.appendChild(b);
+      });
+      container.appendChild(g);
+    }
+
+    function selectTool(t, say) {
+      tool = t;
+      if (say) speak(say);
+    }
+
+    function salonRail() {
+      const T = (id, label, say, extra = {}) => ({
+        id, label, icon: ICONS[id](id === 'brush' ? brushColor : undefined),
+        onSelect: () => selectTool(id, say), active: () => tool === id, ...extra,
+      });
+      buildRail([
+        T('scissors', '가위', '가위로 머리를 쓱싹 문질러 봐!'),
+        T('brush', '염색 붓', '색을 고르고 붓으로 머리를 쓱쓱 칠해 봐!', {
+          expand: (sub, refresh) => swatches(sub, HAIR_COLORS, brushColor, (hex, name) => {
+            brushColor = hex; tool = 'brush'; sfx.tap(); speak(`${name} 염색약!`); refresh();
+          }),
+        }),
+        T('dryer', '드라이기', '드라이기로 머리를 말려 보자. 웨이브가 생겨요!'),
+        T('iron', '고데기', '고데기로 머리를 쫙 펴 보자!'),
+        T('grow', '요술봉', '요술봉으로 머리를 톡 치면 길어져요!'),
+      ], tool);
+    }
+
+    function makeupRail() {
+      const T = (id, label, say, colors) => ({
+        id, label, icon: ICONS[id](makeColor[id]),
+        onSelect: () => selectTool(id, say), active: () => tool === id,
+        expand: colors && ((sub, refresh) => swatches(sub, colors, makeColor[id], (hex, name) => {
+          makeColor[id] = hex; tool = id; sfx.tap(); speak(name); refresh();
+        })),
+      });
+      buildRail([
+        T('blush', '볼터치', '볼터치를 고르고 얼굴을 톡!', MAKEUP_COLORS.blush),
+        T('lip', '립밤', '립밤을 고르고 얼굴을 톡!', MAKEUP_COLORS.lip),
+        T('eye', '눈 반짝이', '반짝이를 고르고 얼굴을 톡!', MAKEUP_COLORS.eye),
+        {
+          id: 'sticker', label: '얼굴 스티커', icon: ICONS.sticker(), active: () => tool === 'sticker',
+          onSelect: () => selectTool('sticker', '스티커를 고르고 얼굴에 붙여 봐!'),
+          expand: (sub, refresh) => {
+            const g = document.createElement('div');
+            g.className = 'sw-grid';
+            STICKERS.forEach((s) => {
+              const b = document.createElement('button');
+              b.className = 'thumb' + (s === sticker ? ' on' : '');
+              b.innerHTML = `<span style="font-size:30px">${s}</span>`;
+              b.onclick = () => { sticker = s; tool = 'sticker'; sfx.tap(); refresh(); };
+              g.appendChild(b);
+            });
+            sub.appendChild(g);
+          },
+        },
+        { id: 'wipe', label: '다 지우기', icon: ICONS.wipe(), onSelect: () => { tool = 'wipe'; handlePoint(-1, -1, true); tool = null; } },
+      ], tool);
+    }
+
+    function dressRail(openId) {
+      const cats = ['dress', 'top', 'bottom', 'shoes', 'head', 'hand'];
+      const o = state.outfit;
+      buildRail(cats.map((cat) => {
+        const W = WARDROBE[cat];
+        return {
+          id: cat, label: W.label, icon: `<span class="remoji">${W.emoji}</span>`,
+          onSelect: () => speak(`${W.label}!`),
+          expand: (sub, refresh) => {
+            const g = document.createElement('div');
+            g.className = 'thumb-grid';
+            Object.entries(W.items).forEach(([key, it]) => {
+              const b = document.createElement('button');
+              const hiddenByDress = (cat === 'top' || cat === 'bottom') && o.dress;
+              const cur = !hiddenByDress && (o[cat] === key || (key === 'none' && !o[cat]));
+              b.className = 'thumb' + (cur ? ' on' : '');
+              b.innerHTML = key === 'none' ? '<span style="font-size:30px">🚫</span>' : thumb(cat, key, itemColor(state, cat, key));
+              b.setAttribute('aria-label', it.label);
+              b.onclick = () => {
+                wear(cat, key);
+                speak(key === 'none' ? '뺐어요!' : `${it.label}!`);
+                refresh();
+              };
+              g.appendChild(b);
+            });
+            sub.appendChild(g);
+            const key = o[cat];
+            if (['dress', 'top', 'bottom'].includes(cat) && key && !(cat !== 'dress' && o.dress)) {
+              const label = document.createElement('div');
+              label.className = 'rhint';
+              label.textContent = '🎨 색깔 바꾸기';
+              sub.appendChild(label);
+              swatches(sub, CLOTH_COLORS, itemColor(state, cat, key), (hex, name) => {
+                o.colors[`${cat}.${key}`] = hex;
+                sfx.pop(); render(); save(); bounce(); speak(`${name}!`);
+                refresh();
+              });
+            }
+          },
+        };
+      }), openId ?? 'dress');
+    }
+
+    function wear(cat, key) {
+      const o = state.outfit;
+      const v = key === 'none' ? null : key;
+      if (cat === 'dress') { o.dress = v; }
+      else if (cat === 'top' || cat === 'bottom') {
+        o[cat] = v;
+        if (o.dress) { o.dress = null; o.top = o.top || 'tee'; o.bottom = o.bottom || 'frill'; }
+      } else o[cat] = v;
+      sfx.pop();
+      render(); save(); bounce();
+      const r = svg.getBoundingClientRect();
+      sparkleAt(r.left + r.width / 2, r.top + r.height / 2, 6);
+    }
+
+    function partyRail() {
+      buildRail([
+        { id: 'clap', label: '박수', icon: '<span class="remoji">👏</span>', onSelect: () => { sfx.clap(); speak('짝짝짝! 최고예요!'); } },
+        { id: 'fire', label: '축하 꽃가루', icon: '<span class="remoji">🎊</span>', onSelect: () => celebrate() },
+        { id: 'pup', label: '강아지 친구', icon: '<span class="remoji">🐶</span>', onSelect: () => { sfx.pop(); speak(`멍멍! ${CALL}, 너무 예뻐!`); svg.querySelector('.pup')?.animate?.([{ transform: 'translate(330px,520px) scale(.42)' }, { transform: 'translate(330px,490px) scale(.42)' }, { transform: 'translate(330px,520px) scale(.42)' }], { duration: 400, iterations: 2 }); } },
+        { id: 'again', label: '다시 꾸미기', icon: '<span class="remoji">✂️</span>', onSelect: () => setMode('salon', true) },
+      ], null);
+    }
+
+    function setMode(m, say) {
+      mode = m;
+      tool = null;
+      stepBtns.forEach((b, i) => b.classList.toggle('on', STEPS[i].id === m));
+      sceneEl.innerHTML = sceneSvg(m);
+      stage.dataset.mode = m;
+      render();
+      animateView(VIEWS[m]);
+      if (m === 'salon') salonRail();
+      else if (m === 'makeup') makeupRail();
+      else if (m === 'dress') dressRail();
+      else partyRail();
+      if (m === 'party') {
+        sfx.fanfare();
+        setTimeout(() => sfx.clap(), 700);
+        celebrate(STEPS[3].say);
+      } else if (say) speak(STEPS.find((s) => s.id === m).say);
+    }
+
+    // "다 했어!" 버튼은 파티로 가요
+    stage.closest('.screen')?.querySelector('[data-act=done]')?.addEventListener('click', (e) => {
+      e.stopImmediatePropagation();
+      markDone('doll');
+      if (mode !== 'party') setMode('party');
+      else celebrate();
+    }, true);
+
+    setMode('salon', false);
+  },
+};

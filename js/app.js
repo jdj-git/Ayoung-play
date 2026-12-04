@@ -6,7 +6,7 @@ import { startActivity, stopActivity, markDone, getStats, resetStats } from './s
 import coloring from './activities/coloring.js';
 import cake from './activities/cake.js';
 import puppy from './activities/puppy.js';
-import doll from './activities/doll.js';
+import doll from './activities/salon.js';
 
 const ACTIVITIES = { coloring, cake, puppy, doll };
 
@@ -70,7 +70,7 @@ document.getElementById('startBtn').addEventListener('click', () => {
 });
 
 // ---------- 엄마·아빠 화면: 제목 2초 길게 누르기 ----------
-const NAMES = { coloring: '색칠하기', cake: '케이크 꾸미기', puppy: '강아지 옷 입히기', doll: '인형 꾸미기' };
+const NAMES = { coloring: '색칠하기', cake: '케이크 꾸미기', puppy: '강아지 옷 입히기', doll: '미용실 & 드레스룸' };
 let pressTimer = null;
 const title = document.getElementById('homeTitle');
 title.addEventListener('pointerdown', () => {
