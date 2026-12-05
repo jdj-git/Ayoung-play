@@ -1,6 +1,6 @@
 // 한 번 열면 인터넷 없이도 놀 수 있게 파일을 저장해 둬요.
 // 파일을 고치면 VERSION 숫자를 올려 주세요.
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = `ayoung-play-${VERSION}`;
 const FILES = [
   './',
@@ -20,7 +20,10 @@ const FILES = [
   'js/activities/coloring.js',
   'js/activities/cake.js',
   'js/activities/puppy.js',
-  'js/activities/doll.js',
+  'js/activities/salon.js',
+  'js/activities/salon/character.js',
+  'js/activities/salon/scenes.js',
+  'js/activities/salon/icons.js',
 ];
 
 self.addEventListener('install', (e) => {
