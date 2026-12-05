@@ -5,7 +5,7 @@ import { markDone } from '../stats.js';
 import { NAME_I, CALL } from '../config.js';
 import {
   drawCharacter, defaultState, defaultFace, thumb, faceThumb, itemColor, shade, toHead,
-  WARDROBE, CLOTH_COLORS, HAIR_COLORS, HAIR_LENGTHS, HAIR_SEGS, RAINBOW, FACE_OPTS, IRIS_COLORS, PUP_AT,
+  WARDROBE, CLOTH_COLORS, HAIR_COLORS, HAIR_LENGTHS, HAIR_SEGS, RAINBOW, FACE_OPTS, IRIS_COLORS, PUP_AT, PINS, PIN_COLORS, pinThumb,
 } from './salon/character.js';
 import { sceneSvg } from './salon/scenes.js';
 import { ICONS } from './salon/icons.js';
@@ -33,7 +33,11 @@ const MAKEUP_COLORS = {
   lip: [['딸기', '#f2879a'], ['체리', '#e8455f'], ['복숭아', '#ffa98a'], ['분홍', '#ff8fc7'], ['보라', '#c38cff']],
   eye: [['보라', '#c9a7ff'], ['분홍', '#ff9fcf'], ['하늘', '#8fd3ff'], ['민트', '#8fe3c8'], ['금빛', '#ffd95e']],
 };
-const STICKERS = ['💖', '⭐', '🌸', '🦋', '🍓', '✨', '🌈', '🐶'];
+const STICKERS = ['💖', '⭐', '🌸', '🦋', '🍓', '✨', '🌈', '🐶', '🎀', '🌙', '🍒', '👑'];
+// 색을 바꿀 수 있는 머리띠
+const HEAD_COLORABLE = ['bow', 'band', 'flowers', 'ribbonBand', 'heartBand', 'cat'];
+const FACE_SPOTS = [[138, 240], [262, 240], [200, 128], [168, 118], [232, 118], [124, 196], [276, 196]];
+const HAIR_SPOTS = [[132, 128], [268, 128], [160, 104], [240, 104], [114, 168], [286, 168], [200, 96]];
 
 function load() {
   try {
@@ -46,6 +50,7 @@ function load() {
       if (!['smile', 'open', 'closed', 'oh', 'cat'].includes(f.mouth)) f.mouth = 'smile';
       if (s.v === 2) s.makeup.stickers = [];
       s.v = 3;
+      if (!Array.isArray(s.hair.pins)) s.hair.pins = [];
       s.face = f;
       return s;
     }
@@ -217,7 +222,7 @@ export default {
         else if (tool === 'eye') { m.eye = makeColor.eye; speak('눈에 반짝이!'); }
         else if (tool === 'sticker') {
           const p = toHead(toSvgPoint(x, y));
-          m.stickers = [...(m.stickers || []), { e: sticker, x: Math.round(p.x), y: Math.round(p.y) }].slice(-8);
+          m.stickers = [...(m.stickers || []), { e: sticker, x: Math.round(p.x), y: Math.round(p.y) }].slice(-12);
           speak('붙였다!');
         } else return;
         sfx.pop();
@@ -226,7 +231,88 @@ export default {
       }
     }
 
+    // ---------- 붙인 스티커·핀 끌어서 옮기기 (밖으로 빼면 떼어져요) ----------
+    function dragDeco(e, g) {
+      e.preventDefault();
+      const kind = g.dataset.kind;
+      const list = kind === 'pin' ? h.pins : state.makeup.stickers;
+      const item = list[+g.dataset.i];
+      if (!item) return;
+      g.parentNode.appendChild(g);
+      g.style.filter = 'drop-shadow(0 4px 3px rgba(0,0,0,.25))';
+      sfx.tap();
+      const place = () => g.setAttribute('transform', `translate(${item.x} ${item.y})${kind === 'pin' ? ` rotate(${item.r || 0})` : ''} scale(1.15)`);
+      place();
+      const move = (ev) => {
+        const p = toHead(toSvgPoint(ev.clientX, ev.clientY));
+        item.x = Math.round(p.x); item.y = Math.round(p.y);
+        place();
+      };
+      const up = (ev) => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        if (!insideStage(ev.clientX, ev.clientY)) {
+          list.splice(list.indexOf(item), 1);
+          sfx.swish(); speak('뗐어요!');
+        } else sfx.drop();
+        render(); save();
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    }
+    const insideStage = (x, y) => {
+      const r = stage.getBoundingClientRect();
+      return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+    };
+
+    /** 도구판에서 끌어오기. 톡 누르면 알맞은 곳에 저절로 붙어요. */
+    function railDrag(e, glyph, place) {
+      e.preventDefault();
+      const sx = e.clientX, sy = e.clientY;
+      let gh = null;
+      const move = (ev) => {
+        if (!gh && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 12) {
+          gh = document.createElement('div');
+          gh.className = 'ghost';
+          gh.innerHTML = glyph;
+          document.body.appendChild(gh);
+        }
+        if (gh) { gh.style.left = ev.clientX + 'px'; gh.style.top = ev.clientY + 'px'; }
+      };
+      const up = (ev) => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', up);
+        window.removeEventListener('pointercancel', up);
+        if (gh) {
+          gh.remove();
+          if (insideStage(ev.clientX, ev.clientY)) place(toHead(toSvgPoint(ev.clientX, ev.clientY)));
+        } else place(null);
+      };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
+    }
+    const jitter = ([x, y]) => ({ x: x + Math.round((Math.random() - 0.5) * 16), y: y + Math.round((Math.random() - 0.5) * 12) });
+    function addSticker(e, p) {
+      const at = p || jitter(pick(FACE_SPOTS));
+      const m = state.makeup;
+      m.stickers = [...(m.stickers || []), { e, x: Math.round(at.x), y: Math.round(at.y) }].slice(-12);
+      sfx.pop(); render(); save();
+      sayOnce(pick(['붙였다!', '반짝!', '예쁘다!']), 700);
+    }
+    let pinColor = '#ff8fc7';
+    function addPin(k, p) {
+      const at = p || jitter(pick(HAIR_SPOTS));
+      h.pins = [...h.pins, { k, c: pinColor, x: Math.round(at.x), y: Math.round(at.y), r: Math.round((Math.random() - 0.5) * 50) }].slice(-10);
+      sfx.pop(); render(); save(); bounce();
+      sayOnce(`${PINS[k].label}! 끌어서 옮길 수 있어요.`, 900);
+    }
+
     stage.addEventListener('pointerdown', (e) => {
+      const deco = e.target.closest('.deco');
+      if (deco) { dragDeco(e, deco); return; }
       if (mode === 'dress' || mode === 'party' || mode === 'face') {
         if (e.target.closest('.pup')) { sfx.pop(); speak('멍멍! 멍멍!'); return; }
         if (e.target.closest('.char')) {
@@ -377,7 +463,60 @@ export default {
         T('dryer', '드라이기', '드라이기로 머리를 말려 보자. 웨이브가 생겨요!'),
         T('iron', '고데기', '고데기로 머리를 쫙 펴 보자!'),
         T('grow', '머리 길게', '요술봉으로 아무 데나 톡톡 누르면 머리가 길어져요!'),
+        {
+          id: 'hairdeco', label: '머리띠·핀', icon: pinThumb('bow', '#ff8fc7'),
+          onSelect: () => { tool = null; speak('머리띠를 고르고, 핀은 머리로 끌어와 봐!'); },
+          expand: (sub, refresh) => headDecoPanel(sub, refresh),
+        },
       ], tool);
+    }
+
+    function headDecoPanel(sub, refresh) {
+      const o = state.outfit;
+      const title = (t) => { const d = document.createElement('div'); d.className = 'rhint'; d.textContent = t; sub.appendChild(d); };
+      title('👑 머리띠');
+      const g = document.createElement('div');
+      g.className = 'thumb-grid';
+      Object.entries(WARDROBE.head.items).forEach(([key, it]) => {
+        const b = document.createElement('button');
+        b.className = 'thumb' + ((o.head === key || (key === 'none' && !o.head)) ? ' on' : '');
+        b.innerHTML = key === 'none' ? '<span style="font-size:30px">🚫</span>' : thumb('head', key, itemColor(state, 'head', key));
+        b.setAttribute('aria-label', it.label);
+        b.onclick = () => {
+          o.head = key === 'none' ? null : key;
+          sfx.pop(); render(); save(); bounce();
+          speak(key === 'none' ? '뺐어요!' : `${it.label}!`);
+          refresh();
+        };
+        g.appendChild(b);
+      });
+      sub.appendChild(g);
+      if (o.head && HEAD_COLORABLE.includes(o.head)) {
+        swatches(sub, CLOTH_COLORS, itemColor(state, 'head', o.head), (hex, name) => {
+          o.colors[`head.${o.head}`] = hex;
+          sfx.pop(); render(); save(); speak(`${name}!`); refresh();
+        });
+      }
+      title('🎀 머리핀 (톡 누르거나 머리로 끌어와요)');
+      const pg = document.createElement('div');
+      pg.className = 'thumb-grid';
+      Object.entries(PINS).forEach(([k, it]) => {
+        const b = document.createElement('button');
+        b.className = 'thumb';
+        b.innerHTML = pinThumb(k, pinColor);
+        b.setAttribute('aria-label', it.label);
+        b.addEventListener('pointerdown', (ev) => railDrag(ev, pinThumb(k, pinColor), (p) => addPin(k, p)));
+        pg.appendChild(b);
+      });
+      sub.appendChild(pg);
+      swatches(sub, PIN_COLORS, pinColor, (hex, name) => { pinColor = hex; sfx.tap(); speak(`${name} 핀!`); refresh(); });
+      if (h.pins.length) {
+        const clr = document.createElement('button');
+        clr.className = 'rainbow-btn plain';
+        clr.textContent = '🧺 핀 다 떼기';
+        clr.onclick = () => { h.pins = []; sfx.swish(); render(); save(); speak('핀을 다 뗐어요!'); refresh(); };
+        sub.appendChild(clr);
+      }
     }
 
     function dyeAll(c, say) {
@@ -432,7 +571,7 @@ export default {
         T('eye', '눈 반짝이', '반짝이를 고르고 얼굴을 톡!', MAKEUP_COLORS.eye),
         {
           id: 'sticker', label: '얼굴 스티커', icon: ICONS.sticker(), active: () => tool === 'sticker',
-          onSelect: () => selectTool('sticker', '스티커를 고르고 얼굴에 붙여 봐!'),
+          onSelect: () => selectTool('sticker', '스티커를 톡 누르거나 얼굴로 끌어와 봐! 붙인 스티커도 옮길 수 있어요.'),
           expand: (sub, refresh) => {
             const g = document.createElement('div');
             g.className = 'sw-grid';
@@ -440,7 +579,11 @@ export default {
               const b = document.createElement('button');
               b.className = 'thumb' + (s === sticker ? ' on' : '');
               b.innerHTML = `<span style="font-size:30px">${s}</span>`;
-              b.onclick = () => { sticker = s; tool = 'sticker'; sfx.tap(); refresh(); };
+              b.addEventListener('pointerdown', (ev) => {
+                sticker = s; tool = 'sticker';
+                g.querySelectorAll('.thumb').forEach((x) => x.classList.toggle('on', x === b));
+                railDrag(ev, s, (p) => addSticker(s, p));
+              });
               g.appendChild(b);
             });
             sub.appendChild(g);
@@ -477,7 +620,8 @@ export default {
             });
             sub.appendChild(g);
             const key = o[cat];
-            if (['dress', 'top', 'bottom'].includes(cat) && key && !(cat !== 'dress' && o.dress)) {
+            const colorable = ['dress', 'top', 'bottom'].includes(cat) || (cat === 'head' && HEAD_COLORABLE.includes(key));
+            if (colorable && key && !((cat === 'top' || cat === 'bottom') && o.dress)) {
               const label = document.createElement('div');
               label.className = 'rhint';
               label.textContent = '🎨 색깔 바꾸기';
@@ -512,7 +656,16 @@ export default {
         { id: 'clap', label: '박수', icon: '<span class="remoji">👏</span>', onSelect: () => { sfx.clap(); speak('짝짝짝! 최고예요!'); } },
         { id: 'fire', label: '축하 꽃가루', icon: '<span class="remoji">🎊</span>', onSelect: () => celebrate() },
         { id: 'pup', label: '강아지 친구', icon: '<span class="remoji">🐶</span>', onSelect: () => { sfx.pop(); speak(`멍멍! ${CALL}, 너무 예뻐!`); const pup = svg.querySelector('.pup'); let k = 0; const hop = () => { if (!pup) return; k += 1; pup.setAttribute('transform', PUP_AT.replace(/translate\((\d+) (\d+)\)/, (_, a, b) => `translate(${a} ${b - (k % 2 ? 30 : 0)})`)); if (k < 4) setTimeout(hop, 180); }; hop(); } },
-        { id: 'again', label: '다시 꾸미기', icon: '<span class="remoji">✂️</span>', onSelect: () => setMode('salon', true) },
+        {
+          id: 'again', label: '다시 꾸미기', icon: '<span class="remoji">✂️</span>',
+          onSelect: () => {
+            // 화장·얼굴 스티커·머리핀은 지우고 새로 시작 (머리 모양과 옷은 그대로)
+            Object.assign(state.makeup, defaultState().makeup);
+            h.pins = [];
+            save();
+            setMode('salon', true);
+          },
+        },
       ], null);
     }
 

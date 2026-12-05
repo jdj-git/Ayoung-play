@@ -243,7 +243,7 @@ function face(m, fc, D) {
     ${eye(163, -1, left, fc.iris, D)}${eye(237, 1, right, fc.iris, D)}
     ${NOSES[fc.nose] || NOSES.dot}
     ${mouth(fc.mouth, m.lip, m.gloss)}
-    ${(m.stickers || []).map((s) => `<text x="${s.x}" y="${s.y}" font-size="22" text-anchor="middle" dominant-baseline="middle">${s.e}</text>`).join('')}</g>`;
+</g>`;
 }
 
 /** 얼굴 고르기 버튼 그림 */
@@ -516,6 +516,32 @@ export const WARDROBE = {
           <ellipse cx="240" cy="48" rx="8" ry="32" transform="rotate(14 240 48)" fill="#ffc2dc"/>
           <path d="M112 150 Q200 50 288 150" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round"/>`,
       },
+      pearl: {
+        label: '진주 머리띠', color: '#ffffff',
+        draw: () => `<path d="M108 156 Q200 40 292 156" fill="none" stroke="#e9dfe6" stroke-width="9" stroke-linecap="round"/>
+          ${Array.from({ length: 13 }, (_, k) => {
+            const t = k / 12, x = (1 - t) * (1 - t) * 108 + 2 * (1 - t) * t * 200 + t * t * 292, y = (1 - t) * (1 - t) * 156 + 2 * (1 - t) * t * 40 + t * t * 156;
+            return `<circle cx="${x}" cy="${y}" r="7" fill="#fffaf5" stroke="#e2d2da" stroke-width="1.5"/><circle cx="${x - 2}" cy="${y - 2}" r="2.2" fill="#fff"/>`;
+          }).join('')}`,
+      },
+      ribbonBand: {
+        label: '리본 머리띠', color: '#ff8fc7',
+        draw: (c) => `<path d="M108 156 Q200 40 292 156" fill="none" stroke="${shade(c, -0.35)}" stroke-width="13" stroke-linecap="round"/>
+          <path d="M108 156 Q200 40 292 156" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round"/>
+          ${bow(242, 92, 1.2, c)}`,
+      },
+      heartBand: {
+        label: '하트 머리띠', color: '#ff5a8a',
+        draw: (c) => `<path d="M108 156 Q200 40 292 156" fill="none" stroke="${shade(c, -0.35)}" stroke-width="10" stroke-linecap="round"/>
+          <path d="M108 156 Q200 40 292 156" fill="none" stroke="${c}" stroke-width="6" stroke-linecap="round"/>
+          ${[[150, 92, 1.3], [200, 76, 1.8], [250, 92, 1.3]].map(([x, y, k]) => heart(x, y, k, c) + `<circle cx="${x - 3 * k}" cy="${y - 2 * k}" r="${1.6 * k}" fill="#fff" opacity=".7"/>`).join('')}`,
+      },
+      cat: {
+        label: '고양이 귀', color: '#ffc2dc',
+        draw: (c) => `${[[-1, 140], [1, 260]].map(([d, x]) => `<path d="M${x - 26} 100 L${x + d * 6} 46 L${x + 26} 100 Z" fill="${c}" stroke="${shade(c, -0.35)}" stroke-width="3" stroke-linejoin="round"/>
+          <path d="M${x - 13} 94 L${x + d * 4} 64 L${x + 13} 94 Z" fill="#fff" opacity=".7"/>`).join('')}
+          <path d="M112 150 Q200 52 288 150" fill="none" stroke="${c}" stroke-width="9" stroke-linecap="round"/>`,
+      },
     },
   },
   hand: {
@@ -550,6 +576,41 @@ export const CLOTH_COLORS = [
   ['분홍', '#ff9fcf'], ['연분홍', '#ffd1e6'], ['빨강', '#ff5a5f'], ['주황', '#ffa94d'], ['노랑', '#ffe066'],
   ['민트', '#8fe3c8'], ['하늘색', '#a9dcff'], ['파랑', '#7f9cf5'], ['보라', '#c9a7ff'], ['하양', '#ffffff'],
 ];
+// ---------------- 머리핀 (여러 개 붙이고 끌어서 옮겨요) ----------------
+const star5 = (r, c) => {
+  const pts = Array.from({ length: 10 }, (_, i) => {
+    const a = (Math.PI / 5) * i - Math.PI / 2, rr = i % 2 ? r * 0.45 : r;
+    return `${(Math.cos(a) * rr).toFixed(1)},${(Math.sin(a) * rr).toFixed(1)}`;
+  }).join(' ');
+  return `<polygon points="${pts}" fill="${c}" stroke="${shade(c, -0.35)}" stroke-width="1.5" stroke-linejoin="round"/>`;
+};
+export const PINS = {
+  bow: { label: '리본 핀', draw: (c) => bow(0, 0, 0.75, c) },
+  heart: { label: '하트 핀', draw: (c) => `${heart(0, 3, 1.7, c)}<path transform="translate(0 3) scale(1.7)" d="M0 -2 c-6 -8 -16 0 -8 8 l8 7 l8 -7 c8 -8 -2 -16 -8 -8z" fill="none" stroke="${shade(c, -0.35)}" stroke-width="1"/><circle cx="-6" cy="-3" r="2.5" fill="#fff" opacity=".7"/>` },
+  star: { label: '별 핀', draw: (c) => `${star5(15, c)}<circle cx="-4" cy="-4" r="2.2" fill="#fff" opacity=".7"/>` },
+  flower: { label: '꽃 핀', draw: (c) => flower(0, 0, 7, c) },
+  butterfly: {
+    label: '나비 핀',
+    draw: (c) => `<ellipse cx="-9" cy="-6" rx="9" ry="7" fill="${c}" stroke="${shade(c, -0.35)}" stroke-width="1.5"/><ellipse cx="9" cy="-6" rx="9" ry="7" fill="${c}" stroke="${shade(c, -0.35)}" stroke-width="1.5"/>
+      <ellipse cx="-7" cy="6" rx="6" ry="5" fill="${shade(c, 0.35)}" stroke="${shade(c, -0.35)}" stroke-width="1.5"/><ellipse cx="7" cy="6" rx="6" ry="5" fill="${shade(c, 0.35)}" stroke="${shade(c, -0.35)}" stroke-width="1.5"/>
+      <rect x="-2" y="-10" width="4" height="20" rx="2" fill="#6b4a5a"/>`,
+  },
+  pearl: { label: '진주 핀', draw: () => [-12, 0, 12].map((x) => `<circle cx="${x}" cy="${x * 0.3}" r="6.5" fill="#fffaf5" stroke="#e2d2da" stroke-width="1.5"/><circle cx="${x - 2}" cy="${x * 0.3 - 2}" r="2" fill="#fff"/>`).join('') },
+  clip: {
+    label: '똑딱 핀',
+    draw: (c) => `<rect x="-20" y="-5" width="40" height="10" rx="5" fill="${c}" stroke="${shade(c, -0.35)}" stroke-width="1.5"/><path d="M-14 -2 L12 -2" stroke="#fff" stroke-opacity=".6" stroke-width="2.5" stroke-linecap="round"/>`,
+  },
+};
+export const PIN_COLORS = [
+  ['분홍', '#ff8fc7'], ['빨강', '#ff5a5f'], ['노랑', '#ffd95e'], ['민트', '#8fe3c8'],
+  ['하늘색', '#8fd3ff'], ['보라', '#c9a7ff'], ['하양', '#ffffff'],
+];
+/** 핀 고르기 버튼 그림 */
+export function pinThumb(k, c) {
+  const D = new Defs();
+  return `<svg viewBox="-24 -24 48 48">${PINS[k].draw(c, D)}</svg>`;
+}
+
 export const HAIR_COLORS = [
   ['초코 갈색', '#6b4130'], ['밤색', '#8a4b2a'], ['까만색', '#2e2424'], ['구리색', '#b5532e'],
   ['금색', '#f2c55c'], ['연한 금발', '#f7e2a0'], ['빨강', '#c8452f'], ['주황', '#ff9a3c'],
@@ -610,7 +671,9 @@ export function drawCharacter(state, mode) {
     ${caped ? cape() : ''}
     ${face(state.makeup, state.face, D)}
     ${frontHair(state.hair, D)}
-    ${!caped && o.head ? WARDROBE.head.items[o.head].draw(itemColor(state, 'head', o.head), D) : ''}
+    ${o.head ? WARDROBE.head.items[o.head].draw(itemColor(state, 'head', o.head), D) : ''}
+    ${(state.hair.pins || []).map((pin, i) => `<g class="deco" data-kind="pin" data-i="${i}" transform="translate(${pin.x} ${pin.y}) rotate(${pin.r || 0})"><circle r="20" fill="#fff" opacity="0"/>${PINS[pin.k].draw(pin.c, D)}</g>`).join('')}
+    ${(state.makeup.stickers || []).map((st, i) => `<g class="deco" data-kind="sticker" data-i="${i}" transform="translate(${st.x} ${st.y})"><circle r="16" fill="#fff" opacity="0"/><text font-size="26" text-anchor="middle" dominant-baseline="central">${st.e}</text></g>`).join('')}
     ${!caped && o.hand ? WARDROBE.hand.items[o.hand].draw(itemColor(state, 'hand', o.hand), D) : ''}
     ${mode === 'party' ? puppyFriend() : ''}`;
   return `${D}<defs>
@@ -635,7 +698,7 @@ export function defaultState() {
   return {
     v: 3,
     face: defaultFace(),
-    hair: { len: 3, wave: 0, colors: Object.fromEntries(HAIR_SEGS.map((s) => [s, brown])) },
+    hair: { len: 3, wave: 0, pins: [], colors: Object.fromEntries(HAIR_SEGS.map((s) => [s, brown])) },
     makeup: { blush: '#ffa3bd', blushOn: false, lip: '#f2879a', gloss: false, eye: null, stickers: [] },
     outfit: { dress: null, top: 'tee', bottom: 'frill', shoes: 'maryjane', head: null, hand: null, colors: {} },
   };

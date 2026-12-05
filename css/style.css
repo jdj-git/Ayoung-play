@@ -332,3 +332,6 @@ button {
   box-shadow: 0 4px 0 #d99bbd;
 }
 .rainbow-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #d99bbd; }
+.ghost svg { width: 72px; height: 72px; display: block; }
+.deco { cursor: grab; }
+.rainbow-btn.plain { background: #fff; color: #6b4a5a; text-shadow: none; box-shadow: 0 4px 0 #e6cabd; }
