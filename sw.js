@@ -1,6 +1,6 @@
 // 한 번 열면 인터넷 없이도 놀 수 있게 파일을 저장해 둬요.
 // 파일을 고치면 VERSION 숫자를 올려 주세요.
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `ayoung-play-${VERSION}`;
 const FILES = [
   './',

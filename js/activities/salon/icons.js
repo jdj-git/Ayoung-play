@@ -12,6 +12,12 @@ export const ICONS = {
     <path d="M6 60 L28 38" stroke="#c98e5a" stroke-width="9" stroke-linecap="round"/>
     <path d="M26 30 L36 40 L32 44 L22 34 Z" fill="#dfe6ee" ${L}/>
     <path d="M33 27 Q48 10 60 4 Q55 18 39 33 Z" fill="${c}" ${L}/></svg>`,
+  dye: (c = '#ff8fc7') => `<svg viewBox="0 0 64 64">
+    <rect x="18" y="22" width="28" height="36" rx="8" fill="${c}" ${L}/>
+    <rect x="25" y="10" width="14" height="14" rx="3" fill="#fff4f8" ${L}/>
+    <path d="M32 10 L32 4 L44 4" fill="none" ${L}/>
+    <rect x="23" y="32" width="18" height="12" rx="3" fill="#fff" opacity=".85"/>
+    <path d="M24 28 Q26 48 24 54" stroke="#fff" stroke-opacity=".5" stroke-width="3" fill="none"/></svg>`,
   dryer: () => `<svg viewBox="0 0 64 64">
     <path d="M22 36 L16 60 L28 60 L33 38 Z" fill="#ffd1e6" ${L}/>
     <circle cx="25" cy="24" r="17" fill="#fff" ${L}/>

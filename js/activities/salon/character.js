@@ -15,8 +15,24 @@ export class Defs {
   grad(hex) {
     const id = 'g' + hex.slice(1);
     if (!this.map.has(id)) {
-      this.map.set(id, `<linearGradient id="${id}" x1="0" y1="0" x2=".25" y2="1">
-        <stop offset="0" stop-color="${shade(hex, 0.4)}"/><stop offset=".45" stop-color="${hex}"/><stop offset="1" stop-color="${shade(hex, -0.2)}"/></linearGradient>`);
+      this.map.set(id, `<linearGradient id="${id}" x1="0" y1="0" x2=".3" y2="1">
+        <stop offset="0" stop-color="${shade(hex, 0.45)}"/><stop offset=".3" stop-color="${shade(hex, 0.12)}"/><stop offset=".62" stop-color="${hex}"/><stop offset="1" stop-color="${shade(hex, -0.28)}"/></linearGradient>`);
+    }
+    return `url(#${id})`;
+  }
+  /** 머리카락: 정수리는 밝고 끝은 진하게 */
+  hairGrad(hex) {
+    const id = 'h' + hex.slice(1);
+    if (!this.map.has(id)) {
+      this.map.set(id, `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="${shade(hex, 0.18)}"/><stop offset=".35" stop-color="${hex}"/><stop offset="1" stop-color="${shade(hex, -0.32)}"/></linearGradient>`);
+    }
+    return `url(#${id})`;
+  }
+  iris(hex) {
+    const id = 'i' + hex.slice(1);
+    if (!this.map.has(id)) {
+      this.map.set(id, `<radialGradient id="${id}" cx=".5" cy=".62" r=".6"><stop offset="0" stop-color="${shade(hex, 0.45)}"/><stop offset=".55" stop-color="${hex}"/><stop offset="1" stop-color="${shade(hex, -0.55)}"/></radialGradient>`);
     }
     return `url(#${id})`;
   }
@@ -29,15 +45,22 @@ export class Defs {
   }
   toString() {
     return `<defs>
-      <radialGradient id="skinG" cx=".45" cy=".38" r=".75"><stop offset="0" stop-color="#fff3ea"/><stop offset="1" stop-color="#ffd5bd"/></radialGradient>
-      <radialGradient id="irisG" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="#b07a52"/><stop offset="1" stop-color="#3b2418"/></radialGradient>
+      <radialGradient id="skinG" cx=".42" cy=".36" r=".78"><stop offset="0" stop-color="#fff4ec"/><stop offset=".6" stop-color="#ffe0cd"/><stop offset="1" stop-color="#f4bfa4"/></radialGradient>
+      <radialGradient id="faceShade" cx=".5" cy=".42" r=".62"><stop offset=".72" stop-color="#c9826a" stop-opacity="0"/><stop offset="1" stop-color="#c9826a" stop-opacity=".32"/></radialGradient>
+      <linearGradient id="limbG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#eab196"/><stop offset=".35" stop-color="#ffe9dd"/><stop offset=".65" stop-color="#ffdcc8"/><stop offset="1" stop-color="#e2a58a"/></linearGradient>
+      <linearGradient id="sideShade" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5a2340" stop-opacity=".22"/><stop offset=".22" stop-color="#5a2340" stop-opacity="0"/><stop offset=".38" stop-color="#fff" stop-opacity=".22"/><stop offset=".55" stop-color="#fff" stop-opacity="0"/><stop offset=".8" stop-color="#5a2340" stop-opacity="0"/><stop offset="1" stop-color="#5a2340" stop-opacity=".26"/></linearGradient>
+      <clipPath id="eyeClip"><path d="${EYE_WHITE}"/></clipPath><clipPath id="eyeClipR"><path d="${EYE_ROUND}"/></clipPath>
+      <filter id="soft" x="-15%" y="-10%" width="130%" height="125%"><feDropShadow dx="0" dy="4" stdDeviation="4" flood-color="#7a3d55" flood-opacity=".22"/></filter>
       ${[...this.map.values()].join('')}</defs>`;
   }
 }
 
 const SKIN = 'url(#skinG)';
-const SKIN_LINE = '#e3a98f';
-const sk = (c) => `stroke="${shade(c, -0.35)}" stroke-width="2.5" stroke-linejoin="round"`;
+const SKIN_LINE = '#e8ad92';
+const sk = (c) => `stroke="${shade(c, -0.35)}" stroke-opacity=".55" stroke-width="1.8" stroke-linejoin="round"`;
+// 눈 흰자 (오른쪽 눈 기준, 바깥쪽이 +x)
+const EYE_WHITE = 'M-23 3 Q-9 -17 13 -15 Q24 -11 27 -3 Q13 12 -4 12 Q-17 11 -23 3 Z';
+const EYE_ROUND = 'M-20 2 Q-20 -20 2 -20 Q24 -20 24 2 Q24 18 2 18 Q-20 18 -20 2 Z';
 const star4 = (x, y, r, fill = '#fff') =>
   `<path d="M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r}Z" fill="${fill}" opacity=".95"/>`;
 // 아래로 볼록한 물결 프릴 띠
@@ -70,10 +93,12 @@ function ballGown(c, D, { under, sleeve, deco }) {
     ${skirt(140, 0, D.grad(under))}
     <path d="${ruffle(64, 336, hem - 16, hem + 4, 12)}" fill="${shade(under, 0.5)}" ${sk(under)}/>
     ${skirt(118, 0, D.grad(c))}
-    ${skirt(124, 0, '#ffffff', 0.18)}
+    ${skirt(124, 0, '#ffffff', 0.12)}
+    ${skirt(118, 0, 'url(#sideShade)')}
     ${[-80, -40, 0, 40, 80].map((dx) => `<path d="M200 400 Q${200 + dx * 0.6} 500 ${200 + dx * 1.3} ${hem - 4}" fill="none" stroke="${shade(c, -0.25)}" stroke-opacity=".35" stroke-width="2.5"/>`).join('')}
     ${deco(c)}
     <path d="M160 292 Q200 306 240 292 L234 402 Q200 414 166 402 Z" fill="${D.grad(c)}" ${sk(c)}/>
+    <path d="M160 292 Q200 306 240 292 L234 402 Q200 414 166 402 Z" fill="url(#sideShade)"/>
     <path d="M176 294 Q200 312 224 294" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
     ${[328, 352, 376].map((y) => heart(200, y, 0.55, shade(c, -0.3))).join('')}
     ${[150, 250].map((x) => `<ellipse cx="${x}" cy="312" rx="26" ry="24" fill="${D.grad(sleeve)}" ${sk(sleeve)}/>
@@ -81,12 +106,14 @@ function ballGown(c, D, { under, sleeve, deco }) {
 }
 
 // ---------------- 머리카락 ----------------
+// 머리 좌표(얼굴 중심 200,185)로 그리고, 나중에 머리 전체를 작게 줄여서 몸에 붙여요.
+// y 값은 줄이기 전 좌표라서 실제 화면에서는 턱·어깨·등·허리쯤에 와요.
 export const HAIR_LENGTHS = [
-  { y: 250, label: '아주 짧은 머리' },
-  { y: 300, label: '단발머리' },
-  { y: 385, label: '어깨 머리' },
-  { y: 470, label: '긴 머리' },
-  { y: 560, label: '아주 긴 머리' },
+  { y: 318, label: '아주 짧은 머리' },
+  { y: 362, label: '단발머리' },
+  { y: 412, label: '어깨 머리' },
+  { y: 530, label: '긴 머리' },
+  { y: 670, label: '아주 긴 머리' },
 ];
 export const HAIR_SEGS = ['L1', 'L2', 'R2', 'R1', 'capL', 'capR'];
 
@@ -115,84 +142,177 @@ function edge(xt, xb, yT, yB, amp, phase) {
 
 function backHair(h, D) {
   const yB = HAIR_LENGTHS[h.len].y;
-  const yTs = [168, 112, 100, 112, 168];
+  const yTs = [168, 104, 90, 104, 168];
   const yT = 120;
-  const f = 8 + h.wave * 20 + h.len * 5;
-  const amp = h.wave * 7;
-  const tops = [94, 142, 200, 258, 306];
-  const bots = [94 - f * 1.5, 142 - f * 0.5, 200, 258 + f * 0.5, 306 + f * 1.5];
+  const f = 6 + h.wave * 22 + h.len * 4;
+  const amp = h.wave * 8;
+  const tops = [96, 144, 200, 256, 304];
+  const bots = [96 - f * 1.4, 146 - f * 0.5, 200, 254 + f * 0.5, 304 + f * 1.4];
   const segs = ['L1', 'L2', 'R2', 'R1'];
   let out = '';
   segs.forEach((id, i) => {
     const c = h.colors[id];
-    const L = edge(tops[i], bots[i], yTs[i], yB - (i === 1 || i === 2 ? 0 : 6), amp, i * 1.3);
-    const R = edge(tops[i + 1], bots[i + 1], yTs[i + 1], yB - (i === 0 || i === 3 ? 6 : 0), amp, i * 1.3 + 0.8);
-    const sag = 10 + h.wave * 8;
+    const L = edge(tops[i], bots[i], yTs[i], yB - (i === 1 || i === 2 ? 0 : 8), amp, i * 1.3);
+    const R = edge(tops[i + 1], bots[i + 1], yTs[i + 1], yB - (i === 0 || i === 3 ? 8 : 0), amp, i * 1.3 + 0.8);
+    const sag = 8 + h.wave * 8;
     const lb = L[L.length - 1], rb = R[R.length - 1];
     const d = smooth(L) + ` Q${(lb[0] + rb[0]) / 2} ${Math.max(lb[1], rb[1]) + sag} ${rb[0]} ${rb[1]} ` +
       smooth(R.slice().reverse()).replace(/^M/, 'L') + ' Z';
-    out += `<path data-seg="${id}" class="hair" d="${d}" fill="${D.grad(c)}" stroke="${shade(c, -0.35)}" stroke-width="2.5" stroke-linejoin="round"/>`;
-    // 머릿결
-    const mid = edge((tops[i] + tops[i + 1]) / 2, (bots[i] + bots[i + 1]) / 2, yT + 30, yB - 12, amp, i * 1.3 + 0.4);
-    out += `<path d="${smooth(mid)}" fill="none" stroke="${shade(c, -0.3)}" stroke-opacity=".35" stroke-width="2.5" pointer-events="none"/>`;
-    const hi = edge((tops[i] * 2 + tops[i + 1]) / 3, (bots[i] * 2 + bots[i + 1]) / 3, yT + 40, Math.min(yB - 30, yT + 160), amp, i * 1.3 + 0.2);
-    out += `<path d="${smooth(hi)}" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="4" stroke-linecap="round" pointer-events="none"/>`;
+    out += `<path data-seg="${id}" class="hair" d="${d}" fill="${D.hairGrad(c)}" stroke="${shade(c, -0.4)}" stroke-opacity=".5" stroke-width="1.5" stroke-linejoin="round"/>`;
+    // 머릿결: 진한 결 2줄 + 밝은 결 1줄 (입체감)
+    [0.33, 0.66].forEach((t, k) => {
+      const mid = edge(tops[i] + (tops[i + 1] - tops[i]) * t, bots[i] + (bots[i + 1] - bots[i]) * t, yT + 20 + k * 12, yB - 10, amp, i * 1.3 + 0.4 + k);
+      out += `<path d="${smooth(mid)}" fill="none" stroke="${shade(c, -0.35)}" stroke-opacity=".3" stroke-width="2.2" pointer-events="none"/>`;
+    });
+    const hi = edge(tops[i] + (tops[i + 1] - tops[i]) * 0.45, bots[i] + (bots[i + 1] - bots[i]) * 0.45, yT + 30, Math.min(yB - 20, yT + 190), amp, i * 1.3 + 0.2);
+    out += `<path d="${smooth(hi)}" fill="none" stroke="#fff" stroke-opacity=".22" stroke-width="5" stroke-linecap="round" pointer-events="none"/>`;
   });
   return out;
 }
 
+// 앞머리(뱅) + 얼굴 옆으로 내려오는 옆머리
+const BANG_HALF = 'M200 72 Q120 70 98 150 Q88 210 100 284 Q110 268 114 248 Q116 206 121 180 Q126 160 136 150 Q140 164 141 177 Q146 156 158 146 Q162 160 163 172 Q168 152 180 142 Q184 156 184 166 Q190 148 202 142 Z';
 function frontHair(h, D) {
-  const half = 'M200 82 Q118 82 102 150 Q98 180 106 200 L118 198 Q114 170 124 156 Q138 166 150 156 Q164 168 176 156 Q188 166 200 158 Z';
   const L = h.colors.capL, R = h.colors.capR;
+  const strands = (c) => `
+    <path d="M178 82 Q150 110 140 168 M190 84 Q178 120 172 150 M150 96 Q118 150 108 260" fill="none" stroke="${shade(c, -0.4)}" stroke-opacity=".35" stroke-width="2" pointer-events="none"/>`;
   return `
-    <path data-seg="capL" class="hair" d="${half}" fill="${D.grad(L)}" stroke="${shade(L, -0.35)}" stroke-width="2.5" stroke-linejoin="round"/>
-    <path data-seg="capR" class="hair" d="${half}" transform="translate(400 0) scale(-1 1)" fill="${D.grad(R)}" stroke="${shade(R, -0.35)}" stroke-width="2.5" stroke-linejoin="round"/>
-    <path d="M140 108 Q200 86 260 108" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="7" stroke-linecap="round" pointer-events="none"/>
-    <path d="M160 124 Q200 112 240 124" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="4" stroke-linecap="round" pointer-events="none"/>`;
+    <g data-seg="capL" class="hair"><path d="${BANG_HALF}" fill="${D.hairGrad(L)}" stroke="${shade(L, -0.4)}" stroke-opacity=".5" stroke-width="1.5" stroke-linejoin="round"/>${strands(L)}</g>
+    <g data-seg="capR" class="hair" transform="translate(400 0) scale(-1 1)"><path d="${BANG_HALF}" fill="${D.hairGrad(R)}" stroke="${shade(R, -0.4)}" stroke-opacity=".5" stroke-width="1.5" stroke-linejoin="round"/>${strands(R)}</g>
+    ${[[132, 120, 176, 100], [184, 97, 216, 97], [224, 100, 268, 120]].map(([x1, y1, x2, y2]) => `<path d="M${x1} ${y1} Q${(x1 + x2) / 2} ${Math.min(y1, y2) - 8} ${x2} ${y2}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="7" stroke-linecap="round" pointer-events="none"/>`).join('')}`;
 }
 
 // ---------------- 얼굴 ----------------
-function face(m, D) {
-  const eye = (cx, flip) => `
-    <ellipse cx="${cx}" cy="201" rx="21" ry="24" fill="#fff"/>
-    <circle cx="${cx + 1}" cy="204" r="18.5" fill="url(#irisG)"/>
-    <circle cx="${cx + 1}" cy="205" r="9" fill="#2a1810"/>
-    <circle cx="${cx - 6}" cy="196" r="6.5" fill="#fff"/>
-    <circle cx="${cx + 7}" cy="212" r="3" fill="#fff"/>
-    <path d="M${cx - 22} 194 Q${cx} 170 ${cx + 22} 194" fill="none" stroke="#3b2a2a" stroke-width="4.5" stroke-linecap="round"/>
-    <path d="M${cx + 21 * flip} 193 l${7 * flip} -6" stroke="#3b2a2a" stroke-width="3.5" stroke-linecap="round"/>
-    <path d="M${cx - 16} 160 Q${cx} 152 ${cx + 16} 160" fill="none" stroke="#a0705a" stroke-width="4" stroke-linecap="round"/>`;
+export const FACE_OPTS = {
+  eyes: {
+    label: '눈 모양', emoji: '👀', crop: '120 160 160 80',
+    items: { almond: '반짝 눈', round: '동글 눈', sparkle: '별빛 눈', happy: '웃는 눈', wink: '윙크' },
+  },
+  nose: {
+    label: '코 모양', emoji: '👃', crop: '165 200 70 55',
+    items: { soft: '오똑한 코', button: '동글 코', tiny: '콕콕 코', point: '살짝 코' },
+  },
+  mouth: {
+    label: '입 모양', emoji: '👄', crop: '160 228 80 52',
+    items: { smile: '방긋 입술', open: '하하 웃음', grin: '활짝 웃음', oh: '오!', cat: '고양이 입' },
+  },
+};
+export const IRIS_COLORS = [
+  ['갈색', '#8a5636'], ['까만색', '#3a2a2a'], ['파랑', '#3f86e0'], ['초록', '#38a878'],
+  ['보라', '#9a64e0'], ['분홍', '#f2609e'], ['금빛', '#d9a12a'], ['하늘색', '#56c2e6'],
+];
+
+/** 오른쪽 눈 기준 그림 (바깥쪽 +x). 왼쪽 눈은 뒤집어서 그려요. */
+function eyeShape(kind, iris, D) {
+  const lash = '#2b1d1d';
+  if (kind === 'happy') {
+    return `<path d="M-22 4 Q2 -16 26 2" fill="none" stroke="${lash}" stroke-width="4" stroke-linecap="round"/>
+      <path d="M24 -1 Q29 -4 33 -8" fill="none" stroke="${lash}" stroke-width="3" stroke-linecap="round"/>`;
+  }
+  const round = kind === 'round';
+  const white = round ? EYE_ROUND : EYE_WHITE;
+  const r = round ? 15 : 13;
+  const hl = kind === 'sparkle'
+    ? `${star4(-4, -6, 7)}${star4(8, 5, 3.5)}`
+    : `<circle cx="-4" cy="-6" r="4.5" fill="#fff"/><circle cx="7" cy="5" r="2" fill="#fff" opacity=".9"/>`;
+  return `
+    <path d="${white}" fill="#fff"/>
+    <g clip-path="url(#eyeClip${round ? 'R' : ''})">
+      <circle cx="2" cy="${round ? 0 : -1}" r="${r}" fill="${D.iris(iris)}"/>
+      <circle cx="2" cy="${round ? 0 : -1}" r="${r * 0.45}" fill="#1e1414"/>
+      <path d="M-24 -4 Q0 -22 28 -8 L28 -20 L-24 -20 Z" fill="#7a4a3a" opacity=".18"/>
+    </g>
+    ${hl}
+    <path d="${round ? 'M-21 -2 Q-16 -21 2 -21 Q20 -21 26 -6' : 'M-24 3 Q-9 -19 13 -16 Q24 -12 28 -5'}" fill="none" stroke="${lash}" stroke-width="4" stroke-linecap="round"/>
+    <path d="M25 -10 Q30 -13 34 -16" fill="none" stroke="${lash}" stroke-width="3" stroke-linecap="round"/>
+    <path d="${round ? 'M-16 -14 Q2 -30 22 -16' : 'M-18 -9 Q-2 -25 21 -19'}" fill="none" stroke="#c98b75" stroke-width="1.5" stroke-opacity=".7"/>
+    <path d="${round ? 'M-14 15 Q2 21 18 13' : 'M-14 10 Q2 15 19 6'}" fill="none" stroke="#9a6a5a" stroke-width="1.2" stroke-opacity=".55"/>`;
+}
+
+const NOSES = {
+  soft: `<path d="M196 226 Q194 234 197 238 Q201 241 206 238" fill="none" stroke="#d48a72" stroke-width="2" stroke-linecap="round" stroke-opacity=".75"/>
+    <ellipse cx="201" cy="226" rx="2.2" ry="7" fill="#fff" opacity=".55"/>
+    <ellipse cx="200" cy="240" rx="8" ry="3" fill="#e0947a" opacity=".25"/>`,
+  button: `<ellipse cx="200" cy="233" rx="8" ry="6" fill="#f6b79d"/><ellipse cx="198" cy="231" rx="3" ry="2" fill="#fff" opacity=".7"/>`,
+  tiny: `<path d="M195 236 q2 2 4 0 M201 236 q2 2 4 0" fill="none" stroke="#c9806a" stroke-width="2" stroke-linecap="round"/>
+    <ellipse cx="200" cy="228" rx="2" ry="5" fill="#fff" opacity=".5"/>`,
+  point: `<path d="M203 214 L195 235 L205 237" fill="none" stroke="#d48a72" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
+};
+
+function mouthShape(kind, lip, gloss) {
+  const dark = shade(lip, -0.35);
+  const shine = `<path d="M192 262 Q200 265 208 262" stroke="#fff" stroke-opacity="${gloss ? 0.85 : 0.35}" stroke-width="2.6" stroke-linecap="round" fill="none"/>`;
+  switch (kind) {
+    case 'open':
+      return `<path d="M178 252 Q200 256 222 252 Q218 278 200 280 Q182 278 178 252 Z" fill="#8a2f3f" stroke="${lip}" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M182 254 Q200 258 218 254 L216 260 Q200 263 184 260 Z" fill="#fff"/>
+        <ellipse cx="200" cy="273" rx="10" ry="5" fill="#ff8a9a"/>`;
+    case 'grin':
+      return `<path d="M174 250 Q200 274 226 250 Q200 258 174 250 Z" fill="#fff" stroke="${lip}" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M184 256 L216 256" stroke="#f0d6d6" stroke-width="1.5"/>`;
+    case 'oh':
+      return `<ellipse cx="200" cy="259" rx="7" ry="9" fill="#8a2f3f" stroke="${lip}" stroke-width="3.4"/>`;
+    case 'cat':
+      return `<path d="M183 252 q8.5 9 17 0 q8.5 9 17 0" fill="none" stroke="${dark}" stroke-width="3" stroke-linecap="round"/>
+        <ellipse cx="200" cy="262" rx="5" ry="3" fill="${lip}" opacity=".8"/>`;
+    default:
+      return `<path d="M181 253 Q191 247 200 251 Q209 247 219 253 Q200 257 181 253 Z" fill="${shade(lip, -0.08)}" stroke="${dark}" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M183 254 Q200 270 217 254 Q200 258 183 254 Z" fill="${lip}" stroke="${dark}" stroke-width="1.6" stroke-linejoin="round"/>
+        ${shine}`;
+  }
+}
+
+const FACE_PATH = 'M112 172 Q112 98 200 96 Q288 98 288 172 Q288 232 248 264 Q224 284 200 285 Q176 284 152 264 Q112 232 112 172 Z';
+const EYE_L = 'translate(162 206) scale(-1 1)';
+const EYE_R = 'translate(238 206)';
+
+function face(m, fc, hairColor, D) {
+  const brow = shade(hairColor, -0.25);
   const eyeshadow = m.eye
-    ? [163, 237].map((cx) => `<ellipse cx="${cx}" cy="184" rx="27" ry="15" fill="${D.radial(m.eye)}"/>`).join('') +
-      star4(140, 176, 5) + star4(260, 176, 5) + star4(186, 172, 4) + star4(214, 172, 4)
+    ? [EYE_L, EYE_R].map((t) => `<g transform="${t}"><ellipse cx="2" cy="-14" rx="30" ry="14" fill="${D.radial(m.eye)}"/>${star4(-18, -22, 4)}${star4(14, -26, 3)}</g>`).join('')
     : '';
-  const blush = [138, 262].map((cx) => `<ellipse cx="${cx}" cy="238" rx="24" ry="16" fill="${D.radial(m.blush)}" opacity="${m.blushOn ? 0.85 : 0.45}"/>`).join('');
-  const lip = m.lip;
+  const blush = [142, 258].map((cx) => `<ellipse cx="${cx}" cy="244" rx="24" ry="13" fill="${D.radial(m.blush)}" opacity="${m.blushOn ? 0.85 : 0.35}"/>`).join('');
+  const leftKind = fc.eyes === 'wink' ? 'almond' : fc.eyes;
+  const rightKind = fc.eyes === 'wink' ? 'happy' : fc.eyes;
   return `<g data-zone="face">
-    <circle cx="108" cy="205" r="16" fill="${SKIN}" stroke="${SKIN_LINE}" stroke-width="2"/>
-    <circle cx="292" cy="205" r="16" fill="${SKIN}" stroke="${SKIN_LINE}" stroke-width="2"/>
-    <ellipse cx="200" cy="185" rx="90" ry="88" fill="${SKIN}" stroke="${SKIN_LINE}" stroke-width="2.5"/>
+    <ellipse cx="200" cy="292" rx="34" ry="12" fill="#c98068" opacity=".35"/>
+    ${[112, 288].map((x) => `<ellipse cx="${x}" cy="206" rx="12" ry="17" fill="${SKIN}" stroke="${SKIN_LINE}" stroke-width="1.5"/>`).join('')}
+    <path d="${FACE_PATH}" fill="${SKIN}" stroke="${SKIN_LINE}" stroke-width="1.5"/>
+    <path d="${FACE_PATH}" fill="url(#faceShade)"/>
+    <ellipse cx="200" cy="150" rx="78" ry="26" fill="#c98068" opacity=".14"/>
     ${eyeshadow}
     ${blush}
-    ${eye(163, -1)}${eye(237, 1)}
-    <path d="M196 226 Q200 231 204 226" fill="none" stroke="#d0907a" stroke-width="3" stroke-linecap="round"/>
-    <path d="M180 244 Q200 270 220 244 Q200 251 180 244 Z" fill="${lip}" stroke="${shade(lip, -0.3)}" stroke-width="2.5" stroke-linejoin="round"/>
-    <path d="M190 257 Q200 262 210 257" stroke="#fff" stroke-opacity="${m.gloss ? 0.8 : 0.3}" stroke-width="3" stroke-linecap="round" fill="none"/>
+    <g transform="${EYE_L}">${eyeShape(leftKind, fc.iris, D)}<path d="M-20 -32 Q0 -42 26 -32" fill="none" stroke="${brow}" stroke-width="3.4" stroke-linecap="round"/></g>
+    <g transform="${EYE_R}">${eyeShape(rightKind, fc.iris, D)}<path d="M-20 -32 Q0 -42 26 -32" fill="none" stroke="${brow}" stroke-width="3.4" stroke-linecap="round"/></g>
+    ${NOSES[fc.nose] || NOSES.soft}
+    ${mouthShape(fc.mouth, m.lip, m.gloss)}
     ${(m.stickers || []).map((s) => `<text x="${s.x}" y="${s.y}" font-size="22" text-anchor="middle" dominant-baseline="middle">${s.e}</text>`).join('')}</g>`;
 }
 
+/** 얼굴 고르기 버튼 그림 */
+export function faceThumb(state, part, key) {
+  const D = new Defs();
+  const fc = { ...state.face, [part]: key };
+  const inner = face(state.makeup, fc, state.hair.colors.capL, D);
+  return `<svg viewBox="${FACE_OPTS[part].crop}" preserveAspectRatio="xMidYMid meet">${D}${inner}</svg>`;
+}
+
 // ---------------- 몸 ----------------
-const ARM_L = 'M158 304 Q138 362 128 420';
-const ARM_R = 'M242 304 Q262 362 272 420';
+const ARM_L = 'M158 304 Q140 362 130 420';
+const ARM_R = 'M242 304 Q260 362 270 420';
 function body() {
+  const arm = (d, dir) => `
+    <path d="${d}" fill="none" stroke="#e8ad92" stroke-width="25" stroke-linecap="round"/>
+    <path d="${d}" fill="none" stroke="#ffe2d2" stroke-width="16" stroke-linecap="round" transform="translate(${-2 * dir} 0)"/>
+    <path d="${d}" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="4" stroke-linecap="round" transform="translate(${-6 * dir} 2)"/>`;
   return `
-    <rect x="166" y="418" width="26" height="196" rx="13" fill="${SKIN}" stroke="${SKIN_LINE}" stroke-width="2.5"/>
-    <rect x="208" y="418" width="26" height="196" rx="13" fill="${SKIN}" stroke="${SKIN_LINE}" stroke-width="2.5"/>
-    ${[ARM_L, ARM_R].map((d) => `<path d="${d}" fill="none" stroke="${SKIN_LINE}" stroke-width="30" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#ffe2d1" stroke-width="25" stroke-linecap="round"/>`).join('')}
-    <circle cx="127" cy="424" r="14" fill="#ffe2d1" stroke="${SKIN_LINE}" stroke-width="2.5"/>
-    <circle cx="273" cy="424" r="14" fill="#ffe2d1" stroke="${SKIN_LINE}" stroke-width="2.5"/>
-    <rect x="186" y="262" width="28" height="42" fill="#ffe2d1" stroke="${SKIN_LINE}" stroke-width="2.5"/>
-    <path d="M156 296 Q200 306 244 296 L238 400 L162 400 Z" fill="#ffe2d1" stroke="${SKIN_LINE}" stroke-width="2.5"/>`;
+    <rect x="169" y="414" width="24" height="200" rx="12" fill="url(#limbG)"/>
+    <rect x="207" y="414" width="24" height="200" rx="12" fill="url(#limbG)"/>
+    ${arm(ARM_L, 1)}${arm(ARM_R, -1)}
+    <ellipse cx="129" cy="426" rx="11" ry="14" fill="#ffe0cf" stroke="${SKIN_LINE}" stroke-width="1.5"/>
+    <ellipse cx="271" cy="426" rx="11" ry="14" fill="#ffe0cf" stroke="${SKIN_LINE}" stroke-width="1.5"/>
+    <rect x="187" y="258" width="26" height="46" fill="url(#limbG)"/>
+    <path d="M156 296 Q200 306 244 296 L238 400 L162 400 Z" fill="url(#limbG)"/>`;
 }
 const sleeves = (c, D, r = 22) => [154, 246].map((x) => `<circle cx="${x}" cy="306" r="${r}" fill="${D.grad(shade(c, 0.15))}" ${sk(c)}/>`).join('');
 const longSleeves = (c) => [ARM_L, ARM_R].map((d) => `<path d="${d}" fill="none" stroke="${shade(c, -0.35)}" stroke-width="36" stroke-linecap="butt"/><path d="${d}" fill="none" stroke="${c}" stroke-width="31" stroke-linecap="butt"/>`).join('');
@@ -479,27 +599,34 @@ export const CLOTH_COLORS = [
   ['민트', '#8fe3c8'], ['하늘색', '#a9dcff'], ['파랑', '#7f9cf5'], ['보라', '#c9a7ff'], ['하양', '#ffffff'],
 ];
 export const HAIR_COLORS = [
-  ['갈색', '#6b4130'], ['까만색', '#2e2424'], ['금색', '#f2c55c'], ['빨강', '#c8452f'], ['분홍', '#ff8fc7'],
-  ['보라', '#a97cf0'], ['하늘색', '#74c0fc'], ['민트', '#6fdcc0'], ['주황', '#ff9a3c'], ['하양', '#f4f1f6'],
+  ['초코 갈색', '#6b4130'], ['밤색', '#8a4b2a'], ['까만색', '#2e2424'], ['구리색', '#b5532e'],
+  ['금색', '#f2c55c'], ['연한 금발', '#f7e2a0'], ['빨강', '#c8452f'], ['주황', '#ff9a3c'],
+  ['분홍', '#ff8fc7'], ['연분홍', '#ffc2dc'], ['보라', '#a97cf0'], ['라벤더', '#d4bfff'],
+  ['파랑', '#4f7fe8'], ['하늘색', '#74c0fc'], ['민트', '#6fdcc0'], ['은색', '#e4e6ee'],
 ];
+// 무지개 염색: 머리 조각마다 다른 색
+export const RAINBOW = { L1: '#ff8fc7', L2: '#ffd95e', R2: '#6fdcc0', R1: '#74c0fc', capL: '#a97cf0', capR: '#ff9a3c' };
 
 export function itemColor(state, cat, key) {
   return state.outfit.colors[`${cat}.${key}`] || WARDROBE[cat].items[key].color;
 }
 
 function cape() {
-  return `<path d="M178 278 Q200 296 222 278 L262 296 Q300 400 326 560 Q200 600 74 560 Q100 400 138 296 Z" fill="url(#capeG)" stroke="#e6b4c9" stroke-width="2.5" stroke-linejoin="round"/>
+  return `<path d="M178 278 Q200 296 222 278 L262 296 Q300 400 326 560 Q200 600 74 560 Q100 400 138 296 Z" fill="url(#capeG)" stroke="#e6b4c9" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M178 278 Q200 296 222 278 L262 296 Q300 400 326 560 Q200 600 74 560 Q100 400 138 296 Z" fill="url(#sideShade)"/>
     ${[[150, 380], [250, 400], [200, 470], [120, 500], [280, 510], [190, 340], [230, 545], [160, 545]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#fff" opacity=".8"/>`).join('')}
     <path d="M178 278 Q200 300 222 278" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/>`;
 }
 
 function chair() {
-  return `<rect x="66" y="230" width="268" height="330" rx="80" fill="url(#chairG)" stroke="#c86e98" stroke-width="3"/>
-    <path d="M100 260 Q200 236 300 260" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="10" stroke-linecap="round"/>`;
+  return `<rect x="92" y="250" width="216" height="330" rx="70" fill="url(#chairG)" stroke="#c86e98" stroke-width="2"/>
+    <rect x="92" y="250" width="216" height="330" rx="70" fill="url(#sideShade)"/>
+    <path d="M122 276 Q200 256 278 276" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="10" stroke-linecap="round"/>`;
 }
 
+export const PUP_AT = 'translate(318 560) scale(.42)';
 function puppyFriend() {
-  return `<g transform="translate(330 520) scale(.42)" class="pup">
+  return `<g transform="${PUP_AT}" class="pup">
     <ellipse cx="100" cy="200" rx="60" ry="50" fill="#e8b07a" stroke="#9c6a3c" stroke-width="5"/>
     <ellipse cx="100" cy="100" rx="70" ry="62" fill="#e8b07a" stroke="#9c6a3c" stroke-width="5"/>
     <ellipse cx="38" cy="110" rx="24" ry="48" transform="rotate(20 38 110)" fill="#9c6a3c"/>
@@ -514,11 +641,16 @@ function puppyFriend() {
   </g>`;
 }
 
-/** 캐릭터 전체 그리기. mode: salon | makeup | dress | party */
+// 머리는 작게, 몸은 가늘고 길게 그려서 아기 같지 않은 언니 비율로 만들어요.
+export const HEAD = { s: 0.66, x: 200, y: 272 };
+const HEAD_T = `translate(${HEAD.x} ${HEAD.y}) scale(${HEAD.s}) translate(${-HEAD.x} ${-HEAD.y})`;
+const BODY_T = 'translate(200 292) scale(.88 1.08) translate(-200 -292)';
+
+/** 캐릭터 전체 그리기. mode: salon | face | makeup | dress | party */
 export function drawCharacter(state, mode) {
   const D = new Defs();
   const o = state.outfit;
-  const caped = mode === 'salon' || mode === 'makeup';
+  const caped = mode === 'salon' || mode === 'face' || mode === 'makeup';
   let clothes = '';
   if (!caped) {
     const draw = (cat, key) => (key ? WARDROBE[cat].items[key].draw(itemColor(state, cat, key), D) : '');
@@ -527,19 +659,29 @@ export function drawCharacter(state, mode) {
   }
   const parts = `
     ${mode === 'salon' ? chair() : ''}
-    ${backHair(state.hair, D)}
-    ${body()}
-    ${clothes}
-    ${caped ? cape() : ''}
-    ${face(state.makeup, D)}
-    ${frontHair(state.hair, D)}
-    ${!caped && o.head ? WARDROBE.head.items[o.head].draw(itemColor(state, 'head', o.head), D) : ''}
-    ${!caped && o.hand ? WARDROBE.hand.items[o.hand].draw(itemColor(state, 'hand', o.hand), D) : ''}
+    <ellipse cx="200" cy="654" rx="78" ry="11" fill="#5a2340" opacity=".14"/>
+    <g transform="${HEAD_T}" filter="url(#soft)">${backHair(state.hair, D)}</g>
+    <g transform="${BODY_T}" filter="url(#soft)">
+      ${body()}
+      ${clothes}
+      ${caped ? cape() : ''}
+      ${!caped && o.hand ? WARDROBE.hand.items[o.hand].draw(itemColor(state, 'hand', o.hand), D) : ''}
+    </g>
+    <g transform="${HEAD_T}">
+      ${face(state.makeup, state.face, state.hair.colors.capL, D)}
+      ${frontHair(state.hair, D)}
+      ${!caped && o.head ? WARDROBE.head.items[o.head].draw(itemColor(state, 'head', o.head), D) : ''}
+    </g>
     ${mode === 'party' ? puppyFriend() : ''}`;
   return `${D}<defs>
       <linearGradient id="capeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9f3"/><stop offset="1" stop-color="#ffc9df"/></linearGradient>
       <linearGradient id="chairG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffc0db"/><stop offset="1" stop-color="#f08cb8"/></linearGradient>
     </defs><g class="char">${parts}</g>`;
+}
+
+/** 화면 좌표(svg) → 얼굴 그림 좌표 (스티커 붙일 때) */
+export function toHead(p) {
+  return { x: HEAD.x + (p.x - HEAD.x) / HEAD.s, y: HEAD.y + (p.y - HEAD.y) / HEAD.s };
 }
 
 /** 옷 고르기 버튼에 들어갈 작은 그림 */
@@ -549,10 +691,14 @@ export function thumb(cat, key, color) {
   return `<svg viewBox="${WARDROBE[cat].crop}" preserveAspectRatio="xMidYMid meet">${D}${inner}</svg>`;
 }
 
+export const defaultFace = () => ({ eyes: 'almond', iris: '#8a5636', nose: 'soft', mouth: 'smile' });
+
 export function defaultState() {
   const brown = '#6b4130';
   return {
+    v: 2,
     hair: { len: 3, wave: 0, colors: Object.fromEntries(HAIR_SEGS.map((s) => [s, brown])) },
+    face: defaultFace(),
     makeup: { blush: '#ffa3bd', blushOn: false, lip: '#f2879a', gloss: false, eye: null, stickers: [] },
     outfit: { dress: null, top: 'tee', bottom: 'frill', shoes: 'maryjane', head: null, hand: null, colors: {} },
   };
