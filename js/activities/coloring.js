@@ -59,6 +59,15 @@ export default {
 
     function draw() {
       stage.innerHTML = `<svg viewBox="0 0 400 420" preserveAspectRatio="xMidYMid meet">${PICTURES[picture].svg}</svg>`;
+      // 기울어진 부분(강아지 귀·꼬리)은 회전을 바깥 묶음으로 옮겨요.
+      // 그대로 두면 칠할 때 '톡' 효과(CSS transform)가 회전을 덮어써서 다른 곳으로 움직여요.
+      stage.querySelectorAll('.f[transform]').forEach((el) => {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('transform', el.getAttribute('transform'));
+        el.removeAttribute('transform');
+        el.replaceWith(g);
+        g.appendChild(el);
+      });
       history.length = 0;
     }
     draw();

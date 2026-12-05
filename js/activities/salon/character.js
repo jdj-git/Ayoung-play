@@ -152,33 +152,105 @@ function frontHair(h, D) {
 }
 
 // ---------------- 얼굴 ----------------
-function face(m, D) {
-  const eye = (cx, flip) => `
+export const FACE_OPTS = {
+  eyes: {
+    label: '눈 모양', emoji: '👀', crop: '115 145 170 90',
+    items: { round: '동글 눈', sparkle: '별빛 눈', heart: '하트 눈', happy: '웃는 눈', wink: '윙크' },
+  },
+  nose: {
+    label: '코 모양', emoji: '👃', crop: '172 208 56 40',
+    items: { dot: '콕 코', button: '동글 코', heart: '하트 코' },
+  },
+  mouth: {
+    label: '입 모양', emoji: '👄', crop: '165 232 70 46',
+    items: { smile: '방긋 웃음', open: '하하 웃음', closed: '살짝 웃음', oh: '오!', cat: '고양이 입' },
+  },
+};
+export const IRIS_COLORS = [
+  ['갈색', '#8a5636'], ['까만색', '#3a2a2a'], ['파랑', '#3f86e0'], ['초록', '#38a878'],
+  ['보라', '#9a64e0'], ['분홍', '#f2609e'], ['금빛', '#d9a12a'], ['하늘색', '#56c2e6'],
+];
+
+function irisGrad(D, hex) {
+  const id = 'i' + hex.slice(1);
+  if (!D.map.has(id)) {
+    D.map.set(id, `<radialGradient id="${id}" cx=".5" cy=".35" r=".7"><stop offset="0" stop-color="${shade(hex, 0.35)}"/><stop offset="1" stop-color="${shade(hex, -0.55)}"/></radialGradient>`);
+  }
+  return `url(#${id})`;
+}
+const heartPath = (x, y, s) => `M${x} ${y + 6 * s} c${-9 * s} ${-7 * s} ${-9 * s} ${-16 * s} ${-3 * s} ${-16 * s} c${2 * s} 0 ${3 * s} ${2 * s} ${3 * s} ${3 * s} c0 ${-1 * s} ${1 * s} ${-3 * s} ${3 * s} ${-3 * s} c${6 * s} 0 ${6 * s} ${9 * s} ${-3 * s} ${16 * s}z`;
+
+function eye(cx, flip, kind, iris, D) {
+  const brow = `<path d="M${cx - 16} 160 Q${cx} 152 ${cx + 16} 160" fill="none" stroke="#a0705a" stroke-width="4" stroke-linecap="round"/>`;
+  if (kind === 'happy') {
+    return `<path d="M${cx - 20} 206 Q${cx} 184 ${cx + 20} 206" fill="none" stroke="#3b2a2a" stroke-width="5" stroke-linecap="round"/>
+      <path d="M${cx + 19 * flip} 202 l${7 * flip} -5" stroke="#3b2a2a" stroke-width="3.5" stroke-linecap="round"/>${brow}`;
+  }
+  const hl = kind === 'sparkle'
+    ? `${star4(cx - 5, 197, 8)}${star4(cx + 8, 212, 4)}`
+    : `<circle cx="${cx - 6}" cy="196" r="6.5" fill="#fff"/><circle cx="${cx + 7}" cy="212" r="3" fill="#fff"/>`;
+  const pupil = kind === 'heart'
+    ? `<path d="${heartPath(cx + 1, 204, 1.1)}" fill="#ff5a8a"/>`
+    : `<circle cx="${cx + 1}" cy="205" r="9" fill="#2a1810"/>`;
+  return `
     <ellipse cx="${cx}" cy="201" rx="21" ry="24" fill="#fff"/>
-    <circle cx="${cx + 1}" cy="204" r="18.5" fill="url(#irisG)"/>
-    <circle cx="${cx + 1}" cy="205" r="9" fill="#2a1810"/>
-    <circle cx="${cx - 6}" cy="196" r="6.5" fill="#fff"/>
-    <circle cx="${cx + 7}" cy="212" r="3" fill="#fff"/>
+    <circle cx="${cx + 1}" cy="204" r="18.5" fill="${irisGrad(D, iris)}"/>
+    ${pupil}${hl}
     <path d="M${cx - 22} 194 Q${cx} 170 ${cx + 22} 194" fill="none" stroke="#3b2a2a" stroke-width="4.5" stroke-linecap="round"/>
-    <path d="M${cx + 21 * flip} 193 l${7 * flip} -6" stroke="#3b2a2a" stroke-width="3.5" stroke-linecap="round"/>
-    <path d="M${cx - 16} 160 Q${cx} 152 ${cx + 16} 160" fill="none" stroke="#a0705a" stroke-width="4" stroke-linecap="round"/>`;
+    <path d="M${cx + 21 * flip} 193 l${7 * flip} -6" stroke="#3b2a2a" stroke-width="3.5" stroke-linecap="round"/>${brow}`;
+}
+
+const NOSES = {
+  dot: '<path d="M196 226 Q200 231 204 226" fill="none" stroke="#d0907a" stroke-width="3" stroke-linecap="round"/>',
+  button: '<ellipse cx="200" cy="228" rx="6" ry="4.5" fill="#f4b49c"/><ellipse cx="198" cy="226.5" rx="2.2" ry="1.4" fill="#fff" opacity=".8"/>',
+  heart: `<path d="${heartPath(200, 228, 0.55)}" fill="#ff9fb8"/>`,
+};
+
+function mouth(kind, lip, gloss) {
+  const dark = shade(lip, -0.3);
+  switch (kind) {
+    case 'open':
+      return `<path d="M178 242 Q200 278 222 242 Q200 250 178 242 Z" fill="#a8354a" stroke="${dark}" stroke-width="2.5" stroke-linejoin="round"/>
+        <ellipse cx="200" cy="260" rx="10" ry="5" fill="#ff8fa3"/>
+        <path d="M184 244 Q200 250 216 244" stroke="${lip}" stroke-width="4" stroke-linecap="round" fill="none"/>`;
+    case 'closed':
+      return `<path d="M184 247 Q200 262 216 247" fill="none" stroke="${lip}" stroke-width="5" stroke-linecap="round"/>`;
+    case 'oh':
+      return `<ellipse cx="200" cy="252" rx="8" ry="10" fill="#a8354a" stroke="${lip}" stroke-width="3.5"/>`;
+    case 'cat':
+      return `<path d="M184 246 q8 9 16 0 q8 9 16 0" fill="none" stroke="${dark}" stroke-width="3" stroke-linecap="round"/>
+        <ellipse cx="200" cy="255" rx="5" ry="3" fill="${lip}"/>`;
+    default:
+      return `<path d="M180 244 Q200 270 220 244 Q200 251 180 244 Z" fill="${lip}" stroke="${dark}" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M190 257 Q200 262 210 257" stroke="#fff" stroke-opacity="${gloss ? 0.8 : 0.3}" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+  }
+}
+
+function face(m, fc, D) {
   const eyeshadow = m.eye
     ? [163, 237].map((cx) => `<ellipse cx="${cx}" cy="184" rx="27" ry="15" fill="${D.radial(m.eye)}"/>`).join('') +
       star4(140, 176, 5) + star4(260, 176, 5) + star4(186, 172, 4) + star4(214, 172, 4)
     : '';
   const blush = [138, 262].map((cx) => `<ellipse cx="${cx}" cy="238" rx="24" ry="16" fill="${D.radial(m.blush)}" opacity="${m.blushOn ? 0.85 : 0.45}"/>`).join('');
-  const lip = m.lip;
+  const left = fc.eyes === 'wink' ? 'round' : fc.eyes;
+  const right = fc.eyes === 'wink' ? 'happy' : fc.eyes;
   return `<g data-zone="face">
     <circle cx="108" cy="205" r="16" fill="${SKIN}" stroke="${SKIN_LINE}" stroke-width="2"/>
     <circle cx="292" cy="205" r="16" fill="${SKIN}" stroke="${SKIN_LINE}" stroke-width="2"/>
     <ellipse cx="200" cy="185" rx="90" ry="88" fill="${SKIN}" stroke="${SKIN_LINE}" stroke-width="2.5"/>
     ${eyeshadow}
     ${blush}
-    ${eye(163, -1)}${eye(237, 1)}
-    <path d="M196 226 Q200 231 204 226" fill="none" stroke="#d0907a" stroke-width="3" stroke-linecap="round"/>
-    <path d="M180 244 Q200 270 220 244 Q200 251 180 244 Z" fill="${lip}" stroke="${shade(lip, -0.3)}" stroke-width="2.5" stroke-linejoin="round"/>
-    <path d="M190 257 Q200 262 210 257" stroke="#fff" stroke-opacity="${m.gloss ? 0.8 : 0.3}" stroke-width="3" stroke-linecap="round" fill="none"/>
+    ${eye(163, -1, left, fc.iris, D)}${eye(237, 1, right, fc.iris, D)}
+    ${NOSES[fc.nose] || NOSES.dot}
+    ${mouth(fc.mouth, m.lip, m.gloss)}
     ${(m.stickers || []).map((s) => `<text x="${s.x}" y="${s.y}" font-size="22" text-anchor="middle" dominant-baseline="middle">${s.e}</text>`).join('')}</g>`;
+}
+
+/** 얼굴 고르기 버튼 그림 */
+export function faceThumb(state, part, key) {
+  const D = new Defs();
+  const inner = face(state.makeup, { ...state.face, [part]: key }, D);
+  return `<svg viewBox="${FACE_OPTS[part].crop}" preserveAspectRatio="xMidYMid meet">${D}${inner}</svg>`;
 }
 
 // ---------------- 몸 ----------------
@@ -479,9 +551,13 @@ export const CLOTH_COLORS = [
   ['민트', '#8fe3c8'], ['하늘색', '#a9dcff'], ['파랑', '#7f9cf5'], ['보라', '#c9a7ff'], ['하양', '#ffffff'],
 ];
 export const HAIR_COLORS = [
-  ['갈색', '#6b4130'], ['까만색', '#2e2424'], ['금색', '#f2c55c'], ['빨강', '#c8452f'], ['분홍', '#ff8fc7'],
-  ['보라', '#a97cf0'], ['하늘색', '#74c0fc'], ['민트', '#6fdcc0'], ['주황', '#ff9a3c'], ['하양', '#f4f1f6'],
+  ['초코 갈색', '#6b4130'], ['밤색', '#8a4b2a'], ['까만색', '#2e2424'], ['구리색', '#b5532e'],
+  ['금색', '#f2c55c'], ['연한 금발', '#f7e2a0'], ['빨강', '#c8452f'], ['주황', '#ff9a3c'],
+  ['분홍', '#ff8fc7'], ['연분홍', '#ffc2dc'], ['보라', '#a97cf0'], ['라벤더', '#d4bfff'],
+  ['파랑', '#4f7fe8'], ['하늘색', '#74c0fc'], ['민트', '#6fdcc0'], ['은색', '#e4e6ee'],
 ];
+// 무지개 염색: 머리 조각마다 다른 색
+export const RAINBOW = { L1: '#ff8fc7', L2: '#ffd95e', R2: '#6fdcc0', R1: '#74c0fc', capL: '#a97cf0', capR: '#ff9a3c' };
 
 export function itemColor(state, cat, key) {
   return state.outfit.colors[`${cat}.${key}`] || WARDROBE[cat].items[key].color;
@@ -498,8 +574,9 @@ function chair() {
     <path d="M100 260 Q200 236 300 260" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="10" stroke-linecap="round"/>`;
 }
 
+export const PUP_AT = 'translate(330 520) scale(.42)';
 function puppyFriend() {
-  return `<g transform="translate(330 520) scale(.42)" class="pup">
+  return `<g transform="${PUP_AT}" class="pup">
     <ellipse cx="100" cy="200" rx="60" ry="50" fill="#e8b07a" stroke="#9c6a3c" stroke-width="5"/>
     <ellipse cx="100" cy="100" rx="70" ry="62" fill="#e8b07a" stroke="#9c6a3c" stroke-width="5"/>
     <ellipse cx="38" cy="110" rx="24" ry="48" transform="rotate(20 38 110)" fill="#9c6a3c"/>
@@ -518,7 +595,7 @@ function puppyFriend() {
 export function drawCharacter(state, mode) {
   const D = new Defs();
   const o = state.outfit;
-  const caped = mode === 'salon' || mode === 'makeup';
+  const caped = mode === 'salon' || mode === 'face' || mode === 'makeup';
   let clothes = '';
   if (!caped) {
     const draw = (cat, key) => (key ? WARDROBE[cat].items[key].draw(itemColor(state, cat, key), D) : '');
@@ -531,7 +608,7 @@ export function drawCharacter(state, mode) {
     ${body()}
     ${clothes}
     ${caped ? cape() : ''}
-    ${face(state.makeup, D)}
+    ${face(state.makeup, state.face, D)}
     ${frontHair(state.hair, D)}
     ${!caped && o.head ? WARDROBE.head.items[o.head].draw(itemColor(state, 'head', o.head), D) : ''}
     ${!caped && o.hand ? WARDROBE.hand.items[o.hand].draw(itemColor(state, 'hand', o.hand), D) : ''}
@@ -549,9 +626,15 @@ export function thumb(cat, key, color) {
   return `<svg viewBox="${WARDROBE[cat].crop}" preserveAspectRatio="xMidYMid meet">${D}${inner}</svg>`;
 }
 
+/** 화면 좌표 → 얼굴 그림 좌표 (예전 그림체는 같은 좌표라 그대로) */
+export const toHead = (p) => ({ x: p.x, y: p.y });
+export const defaultFace = () => ({ eyes: 'round', iris: '#8a5636', nose: 'dot', mouth: 'smile' });
+
 export function defaultState() {
   const brown = '#6b4130';
   return {
+    v: 3,
+    face: defaultFace(),
     hair: { len: 3, wave: 0, colors: Object.fromEntries(HAIR_SEGS.map((s) => [s, brown])) },
     makeup: { blush: '#ffa3bd', blushOn: false, lip: '#f2879a', gloss: false, eye: null, stickers: [] },
     outfit: { dress: null, top: 'tee', bottom: 'frill', shoes: 'maryjane', head: null, hand: null, colors: {} },

@@ -4,8 +4,8 @@ import { celebrate } from '../ui.js';
 import { markDone } from '../stats.js';
 import { NAME_I, CALL } from '../config.js';
 import {
-  drawCharacter, defaultState, thumb, itemColor, shade,
-  WARDROBE, CLOTH_COLORS, HAIR_COLORS, HAIR_LENGTHS, HAIR_SEGS,
+  drawCharacter, defaultState, defaultFace, thumb, faceThumb, itemColor, shade, toHead,
+  WARDROBE, CLOTH_COLORS, HAIR_COLORS, HAIR_LENGTHS, HAIR_SEGS, RAINBOW, FACE_OPTS, IRIS_COLORS, PUP_AT,
 } from './salon/character.js';
 import { sceneSvg } from './salon/scenes.js';
 import { ICONS } from './salon/icons.js';
@@ -13,12 +13,14 @@ import { ICONS } from './salon/icons.js';
 const KEY = 'ayoung-salon-v1';
 const VIEWS = {
   salon: [40, 30, 320, 450],
+  face: [92, 62, 216, 236],
   makeup: [92, 62, 216, 236],
   dress: [-10, 20, 420, 630],
   party: [-70, 10, 540, 640],
 };
 const STEPS = [
   { id: 'salon', emoji: '✂️', label: '미용실', say: `${NAME_I} 미용실에 온 걸 환영해요! 가위랑 붓이랑 드라이기로 머리를 꾸며 봐요.` },
+  { id: 'face', emoji: '😊', label: '얼굴', say: '눈이랑 코랑 입 모양을 골라 봐!' },
   { id: 'makeup', emoji: '💄', label: '화장', say: '예쁘게 화장해 볼까? 도구를 고르고 얼굴을 톡 눌러 봐!' },
   { id: 'dress', emoji: '👗', label: '옷장', say: '드레스룸이에요! 오른쪽에서 입고 싶은 옷을 골라 봐.' },
   { id: 'party', emoji: '🎉', label: '파티', say: `와아! ${NAME_I} 공주님, 파티에 온 걸 환영해요!` },
@@ -36,7 +38,17 @@ const STICKERS = ['💖', '⭐', '🌸', '🦋', '🍓', '✨', '🌈', '🐶'];
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s && s.hair && s.makeup && s.outfit) return s;
+    if (s && s.hair && s.makeup && s.outfit) {
+      const f = { ...defaultFace(), ...(s.face || {}) };
+      // 잠깐 있던 다른 그림체의 모양 이름은 기본값으로
+      if (!['round', 'sparkle', 'heart', 'happy', 'wink'].includes(f.eyes)) f.eyes = 'round';
+      if (!['dot', 'button', 'heart'].includes(f.nose)) f.nose = 'dot';
+      if (!['smile', 'open', 'closed', 'oh', 'cat'].includes(f.mouth)) f.mouth = 'smile';
+      if (s.v === 2) s.makeup.stickers = [];
+      s.v = 3;
+      s.face = f;
+      return s;
+    }
   } catch { /* 처음이면 기본값 */ }
   return defaultState();
 }
@@ -141,12 +153,22 @@ export default {
       lastPos = [x, y];
 
       if (mode === 'salon') {
+        if (tool === 'grow') {
+          if (!first) return;
+          if (h.len >= HAIR_LENGTHS.length - 1) { sayOnce('이게 제일 긴 머리예요!'); return; }
+          h.len += 1;
+          sfx.sparkle();
+          sparkleAt(x, y, 7);
+          render(); save(); bounce();
+          speak(`뿅! ${HAIR_LENGTHS[h.len].label}!`);
+          return;
+        }
         if (!seg) return;
         const id = seg.dataset.seg;
         if (tool === 'scissors') {
           if (Date.now() - lastCut < 450 || (!first && moved < 4)) return;
           lastCut = Date.now();
-          if (h.len === 0) { sayOnce('이제 더 짧게는 못 해요!'); return; }
+          if (h.len === 0) { sayOnce('이제 더 짧게는 못 해요! 요술봉으로 다시 길게 할 수 있어요.'); return; }
           h.len -= 1;
           sfx.snip();
           snippets(x, y, h.colors[id]);
@@ -176,13 +198,6 @@ export default {
               speak(tool === 'dryer' ? (h.wave === 2 ? '와! 뽀글뽀글 곱슬머리!' : '살랑살랑 웨이브 머리!') : (h.wave === 0 ? '쫙! 찰랑찰랑 생머리!' : '조금 펴졌어요!'));
             }
           }
-        } else if (tool === 'grow' && first) {
-          if (h.len >= HAIR_LENGTHS.length - 1) { sayOnce('이게 제일 긴 머리예요!'); return; }
-          h.len += 1;
-          sfx.sparkle();
-          sparkleAt(x, y, 7);
-          render(); save();
-          speak(`뿅! ${HAIR_LENGTHS[h.len].label}!`);
         }
         return;
       }
@@ -201,7 +216,7 @@ export default {
         else if (tool === 'lip') { m.lip = makeColor.lip; m.gloss = true; speak('반짝반짝 입술!'); }
         else if (tool === 'eye') { m.eye = makeColor.eye; speak('눈에 반짝이!'); }
         else if (tool === 'sticker') {
-          const p = toSvgPoint(x, y);
+          const p = toHead(toSvgPoint(x, y));
           m.stickers = [...(m.stickers || []), { e: sticker, x: Math.round(p.x), y: Math.round(p.y) }].slice(-8);
           speak('붙였다!');
         } else return;
@@ -212,7 +227,7 @@ export default {
     }
 
     stage.addEventListener('pointerdown', (e) => {
-      if (mode === 'dress' || mode === 'party') {
+      if (mode === 'dress' || mode === 'party' || mode === 'face') {
         if (e.target.closest('.pup')) { sfx.pop(); speak('멍멍! 멍멍!'); return; }
         if (e.target.closest('.char')) {
           sfx.sparkle(); sparkleAt(e.clientX, e.clientY, 5); bounce();
@@ -346,10 +361,61 @@ export default {
             brushColor = hex; tool = 'brush'; sfx.tap(); speak(`${name} 염색약!`); refresh();
           }),
         }),
+        {
+          id: 'dye', label: '한번에 염색', icon: ICONS.dye(h.colors.L1),
+          onSelect: () => speak('색을 누르면 머리 전체가 한번에 바뀌어요!'),
+          expand: (sub, refresh) => {
+            const cur = HAIR_SEGS.every((s) => h.colors[s] === h.colors.L1) ? h.colors.L1 : null;
+            swatches(sub, HAIR_COLORS, cur, (hex, name) => dyeAll(hex, `${name} 머리!`));
+            const rb = document.createElement('button');
+            rb.className = 'rainbow-btn';
+            rb.textContent = '🌈 무지개 머리';
+            rb.onclick = () => dyeAll(RAINBOW, '알록달록 무지개 머리!');
+            sub.appendChild(rb);
+          },
+        },
         T('dryer', '드라이기', '드라이기로 머리를 말려 보자. 웨이브가 생겨요!'),
         T('iron', '고데기', '고데기로 머리를 쫙 펴 보자!'),
-        T('grow', '요술봉', '요술봉으로 머리를 톡 치면 길어져요!'),
+        T('grow', '머리 길게', '요술봉으로 아무 데나 톡톡 누르면 머리가 길어져요!'),
       ], tool);
+    }
+
+    function dyeAll(c, say) {
+      HAIR_SEGS.forEach((s) => { h.colors[s] = typeof c === 'string' ? c : c[s]; });
+      sfx.sparkle(); render(); save(); bounce();
+      const r = svg.getBoundingClientRect();
+      sparkleAt(r.left + r.width / 2, r.top + r.height * 0.35, 8);
+      speak(say);
+    }
+
+    function faceRail(openId) {
+      const f = state.face;
+      const setFace = (part, key, say) => {
+        f[part] = key; sfx.pop(); render(); save(); bounce(); speak(say);
+      };
+      const items = Object.entries(FACE_OPTS).map(([part, P]) => ({
+        id: part, label: P.label, icon: `<span class="remoji">${P.emoji}</span>`,
+        onSelect: () => speak(`${P.label}!`),
+        expand: (sub, refresh) => {
+          const g = document.createElement('div');
+          g.className = 'thumb-grid';
+          Object.entries(P.items).forEach(([key, label]) => {
+            const b = document.createElement('button');
+            b.className = 'thumb face-thumb' + (f[part] === key ? ' on' : '');
+            b.innerHTML = faceThumb(state, part, key);
+            b.setAttribute('aria-label', label);
+            b.onclick = () => { setFace(part, key, `${label}!`); refresh(); };
+            g.appendChild(b);
+          });
+          sub.appendChild(g);
+        },
+      }));
+      items.splice(1, 0, {
+        id: 'iris', label: '눈동자 색', icon: '<span class="remoji">🔵</span>',
+        onSelect: () => speak('눈동자 색을 골라 봐!'),
+        expand: (sub, refresh) => swatches(sub, IRIS_COLORS, f.iris, (hex, name) => { setFace('iris', hex, `${name} 눈!`); refresh(); }),
+      });
+      buildRail(items, openId ?? 'eyes');
     }
 
     function makeupRail() {
@@ -445,7 +511,7 @@ export default {
       buildRail([
         { id: 'clap', label: '박수', icon: '<span class="remoji">👏</span>', onSelect: () => { sfx.clap(); speak('짝짝짝! 최고예요!'); } },
         { id: 'fire', label: '축하 꽃가루', icon: '<span class="remoji">🎊</span>', onSelect: () => celebrate() },
-        { id: 'pup', label: '강아지 친구', icon: '<span class="remoji">🐶</span>', onSelect: () => { sfx.pop(); speak(`멍멍! ${CALL}, 너무 예뻐!`); svg.querySelector('.pup')?.animate?.([{ transform: 'translate(330px,520px) scale(.42)' }, { transform: 'translate(330px,490px) scale(.42)' }, { transform: 'translate(330px,520px) scale(.42)' }], { duration: 400, iterations: 2 }); } },
+        { id: 'pup', label: '강아지 친구', icon: '<span class="remoji">🐶</span>', onSelect: () => { sfx.pop(); speak(`멍멍! ${CALL}, 너무 예뻐!`); const pup = svg.querySelector('.pup'); let k = 0; const hop = () => { if (!pup) return; k += 1; pup.setAttribute('transform', PUP_AT.replace(/translate\((\d+) (\d+)\)/, (_, a, b) => `translate(${a} ${b - (k % 2 ? 30 : 0)})`)); if (k < 4) setTimeout(hop, 180); }; hop(); } },
         { id: 'again', label: '다시 꾸미기', icon: '<span class="remoji">✂️</span>', onSelect: () => setMode('salon', true) },
       ], null);
     }
@@ -459,13 +525,14 @@ export default {
       render();
       animateView(VIEWS[m]);
       if (m === 'salon') salonRail();
+      else if (m === 'face') faceRail();
       else if (m === 'makeup') makeupRail();
       else if (m === 'dress') dressRail();
       else partyRail();
       if (m === 'party') {
         sfx.fanfare();
         setTimeout(() => sfx.clap(), 700);
-        celebrate(STEPS[3].say);
+        celebrate(STEPS.find((s) => s.id === 'party').say);
       } else if (say) speak(STEPS.find((s) => s.id === m).say);
     }
 

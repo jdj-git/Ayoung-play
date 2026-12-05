@@ -79,7 +79,7 @@ const PARTY = `
   ${balloon(110, 200, '#ff8fc7')}${balloon(160, 170, '#ffd93d')}${balloon(650, 180, '#c9a7ff')}${balloon(700, 210, '#8fe3c8')}
   ${[[60, 520], [140, 560], [660, 540], [740, 520], [320, 570], [480, 575]].map(([x, y], i) => `<g>${[0, 72, 144, 216, 288].map((a) => `<circle cx="${x + Math.cos((a * Math.PI) / 180) * 8}" cy="${y + Math.sin((a * Math.PI) / 180) * 8}" r="7" fill="${['#fff', '#ffc2dc', '#ffd93d'][i % 3]}"/>`).join('')}<circle cx="${x}" cy="${y}" r="5" fill="#ffb000"/></g>`).join('')}`;
 
-export const SCENES = { salon: SALON, makeup: MAKEUP, dress: DRESS, party: PARTY };
+export const SCENES = { salon: SALON, face: MAKEUP, makeup: MAKEUP, dress: DRESS, party: PARTY };
 
 export function sceneSvg(mode) {
   return `<svg viewBox="0 0 800 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${SCENES[mode]}</svg>`;
