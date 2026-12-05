@@ -12,11 +12,11 @@ import { ICONS } from './salon/icons.js';
 
 const KEY = 'ayoung-salon-v1';
 const VIEWS = {
-  salon: [60, 120, 280, 400],
-  face: [112, 128, 176, 172],
-  makeup: [112, 128, 176, 172],
-  dress: [-10, 120, 420, 560],
-  party: [-70, 100, 540, 580],
+  salon: [40, 30, 320, 450],
+  face: [92, 62, 216, 236],
+  makeup: [92, 62, 216, 236],
+  dress: [-10, 20, 420, 630],
+  party: [-70, 10, 540, 640],
 };
 const STEPS = [
   { id: 'salon', emoji: '✂️', label: '미용실', say: `${NAME_I} 미용실에 온 걸 환영해요! 가위랑 붓이랑 드라이기로 머리를 꾸며 봐요.` },
@@ -39,8 +39,14 @@ function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s && s.hair && s.makeup && s.outfit) {
-      if (s.v !== 2) { s.v = 2; s.makeup.stickers = []; } // 얼굴 그림이 바뀌어서 예전 스티커 위치는 지워요
-      s.face = { ...defaultFace(), ...(s.face || {}) };
+      const f = { ...defaultFace(), ...(s.face || {}) };
+      // 잠깐 있던 다른 그림체의 모양 이름은 기본값으로
+      if (!['round', 'sparkle', 'heart', 'happy', 'wink'].includes(f.eyes)) f.eyes = 'round';
+      if (!['dot', 'button', 'heart'].includes(f.nose)) f.nose = 'dot';
+      if (!['smile', 'open', 'closed', 'oh', 'cat'].includes(f.mouth)) f.mouth = 'smile';
+      if (s.v === 2) s.makeup.stickers = [];
+      s.v = 3;
+      s.face = f;
       return s;
     }
   } catch { /* 처음이면 기본값 */ }
