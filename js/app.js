@@ -77,7 +77,7 @@ function snapshot(stage, id) {
     }
     const thumb = document.createElement('canvas');
     thumb.width = thumb.height = 700;
-    thumb.getContext('2d').drawImage(stage.querySelector('canvas'), 0, 0, 700, 700);
+    stage.drawPortrait(thumb.getContext('2d'));
     return storePhoto(thumb.toDataURL('image/jpeg', 0.86), id, stage);
   }
   const src = stage.querySelector(id === 'doll' ? '.charsvg' : 'svg');

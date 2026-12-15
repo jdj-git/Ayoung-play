@@ -1,3 +1,4 @@
+import { poseAt } from './royal-motion.js';
 import { CALL } from '../config.js';
 import { read, write } from '../play.js';
 import { speak } from '../speech.js';
@@ -77,6 +78,54 @@ export default {
       parent.append(b);
       return b;
     }
+    const motionSetting = matchMedia('(prefers-reduced-motion: reduce)');
+    let timer = 0,
+      animation = 0;
+    function stopMotion() {
+      clearTimeout(timer);
+      cancelAnimationFrame(animation);
+      timer = animation = 0;
+    }
+    function canMove() {
+      return ready && !drag && !screen.hidden && !document.hidden && !motionSetting.matches;
+    }
+    function idleSoon() {
+      stopMotion();
+      if (canMove()) timer = setTimeout(() => react('idle'), 1900 + Math.random() * 2400);
+    }
+    function react(action) {
+      stopMotion();
+      if (!canMove()) return;
+      let start,
+        previous = -100;
+      function tick(time) {
+        if (!canMove()) return;
+        start ??= time;
+        const elapsed = time - start;
+        if (elapsed >= 1180) {
+          drawRoyal(ctx, images, state, room);
+          idleSoon();
+          return;
+        }
+        if (time - previous >= 30) {
+          drawRoyal(ctx, images, state, room, poseAt(action, elapsed));
+          previous = time;
+        }
+        animation = requestAnimationFrame(tick);
+      }
+      animation = requestAnimationFrame(tick);
+    }
+    function resetPose() {
+      stopMotion();
+      if (ready) drawRoyal(ctx, images, state, room);
+      idleSoon();
+    }
+    if (typeof MutationObserver !== 'undefined') {
+      new MutationObserver(resetPose).observe(screen, { attributes: true, attributeFilter: ['hidden'] });
+      document.addEventListener('visibilitychange', resetPose);
+      motionSetting.addEventListener?.('change', resetPose);
+    }
+    stage.drawPortrait = (target) => drawRoyal(target, images, state, room);
     function render() {
       if (ready) drawRoyal(ctx, images, state, room);
       write('princess', state);
@@ -126,6 +175,7 @@ export default {
       if (part) state[part] = value;
       render();
       controls();
+      react(part);
       if (prop === 2) sfx.snip();
       else if (prop === 1) sfx.whoosh();
       else sfx.sparkle();
@@ -170,6 +220,7 @@ export default {
           b.disabled = true;
           b.remove();
           tally++;
+          react(tally === 3 ? 'stars' : 'pin');
           burst(x, y);
           sfx.sparkle();
           if (tally === 3) {
@@ -198,6 +249,7 @@ export default {
       if (room === 3) starGame();
       render();
       controls();
+      idleSoon();
       panel.scrollTop = 0;
       if (voice) {
         if (!reduced()) canvas.animate?.([{ opacity: 0.42 }, { opacity: 1 }], { duration: 420 });
@@ -223,6 +275,7 @@ export default {
         burst(drag.x / 8, drag.y / 8, 5);
       }
       drag = null;
+      idleSoon();
     }
     function rub(e) {
       if (!drag || drag.id !== e.pointerId) return;
@@ -273,6 +326,8 @@ export default {
         speak(brush === null ? guides[1] : '색을 먼저 골라 봐.');
         return;
       }
+      stopMotion();
+      drawRoyal(ctx, images, state, room);
       canvas.setPointerCapture?.(e.pointerId);
       const icon = document.createElement('div');
       icon.className = 'rubTool';
@@ -465,6 +520,7 @@ export default {
     );
     canvas.addEventListener('click', (ev) => {
       if (room === 1) return;
+      react(room >= 2 ? 'shoe' : 'hair');
       const bounds = canvas.getBoundingClientRect();
       burst(
         (100 * (ev.clientX - bounds.left)) / bounds.width,
@@ -491,6 +547,7 @@ export default {
       .then(() => {
         ready = true;
         delete stage.dataset.loading;
+        idleSoon();
         controls();
         render();
       })

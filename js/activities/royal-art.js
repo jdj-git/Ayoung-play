@@ -1,3 +1,4 @@
+import { eyelids } from './royal-motion.js';
 // The same drawing routine drives the game, camera and contact-sheet checks.
 // All anchors are in each sprite's original pixel coordinates.
 const collars = [
@@ -107,14 +108,20 @@ function drawStyle(c, images, hair, tone) {
   c.drawImage(hairLayer(c, images['wig' + hair], tone, hair), -x, -y);
   c.restore();
 }
-export function head(c, images, hair, tone) {
+export function head(c, images, hair, tone, lag = 0) {
+  c.save();
+  c.translate(-13, -160);
+  c.rotate(lag);
+  c.translate(13, 160);
   if (hair === 0) {
     c.drawImage(hairLayer(c, images.wig0, tone, 0), -285, -284, 509, 670);
+    c.restore();
     portrait(c, hairLayer(c, images.locks, tone, 5));
     portrait(c, images.face);
     return;
   }
   if (hair === 4) c.drawImage(hairLayer(c, images.wig0, tone, 0), -43, -240, 270, 458);
+  c.restore();
   c.save();
   hairSpace(c);
   if (hair === 1) {
@@ -139,7 +146,9 @@ function collarClip(c, halfWidth, edge, depth) {
   c.closePath();
   c.clip('evenodd');
 }
-function outfit(c, images, s) {
+function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
+  c.save();
+  c.translate(0, -bend);
   for (let d of [-1, 1]) {
     c.save();
     c.scale(d, 1);
@@ -177,6 +186,9 @@ function outfit(c, images, s) {
       c.fill();
       c.restore();
     }
+  c.restore();
+  c.save();
+  c.rotate(lean);
   if (s.mode === 'mix') {
     const top = images['top' + s.top];
     const blouse = () => c.drawImage(top, -114, -24, 228, 303);
@@ -184,7 +196,12 @@ function outfit(c, images, s) {
     collarClip(c, 24, 0, 14);
     blouse();
     c.restore();
+    c.save();
+    c.translate(0, 160);
+    c.rotate(-skirt);
+    c.translate(0, -160);
     c.drawImage(images['skirt' + s.skirt], -133, 128, 266, 263);
+    c.restore();
     c.save();
     c.beginPath();
     c.rect(-125, 148, 55, 155);
@@ -195,11 +212,13 @@ function outfit(c, images, s) {
   } else {
     const [x, y] = collars[s.dress];
     c.save();
+    c.rotate(-skirt * 0.57);
     c.scale(0.76, [0.846, 0.846, 0.798, 0.805][s.dress]);
     collarClip(c, 26, -7, 23);
     c.drawImage(images['dress' + s.dress], -x, -y);
     c.restore();
   }
+  c.restore();
 }
 function cosmetics(c, s) {
   for (const [key, paint] of Object.entries(s.make || {})) {
@@ -228,7 +247,8 @@ function cosmetics(c, s) {
     c.restore();
   }
 }
-export function drawRoyal(c, images, s, room) {
+export function drawRoyal(c, images, s, room, pose = {}) {
+  const { lift = 0, bend = 0, tilt = 0, hair: lag = 0, blink = 0, glint = 0 } = pose;
   const { hair, tone = 0, pin } = s,
     { k, chin, zoom } = layout(room);
   c.save();
@@ -236,24 +256,47 @@ export function drawRoyal(c, images, s, room) {
   c.imageSmoothingQuality = 'high';
   c.drawImage(images['room' + room], 0, 0, 800, 800);
   if (room >= 2) {
+    c.save();
+    c.globalAlpha = 1 - lift / 58;
     mist(c, 400, 713, 144, 19, '#52315072');
     for (const x of [377, 423]) mist(c, x, 712, 33, 7, '#592539b0');
+    c.restore();
   }
   c.save();
-  c.translate(400, chin);
-  c.scale(k, k);
-  head(c, images, hair, tone);
+  // Leave clearance for tall buns and tiaras at the top of the stage.
+  const jump = hair === 2 || pin === 9 ? lift * 0.62 : lift;
+  c.translate(0, bend - jump);
+  function positionHead() {
+    c.translate(400, chin);
+    c.scale(k, k);
+    c.translate(0, 18);
+    c.rotate(tilt);
+    c.translate(0, -18);
+  }
+  c.save();
+  positionHead();
+  head(c, images, hair, tone, lag);
+  c.save();
+  hairSpace(c);
+  eyelids(c, blink);
+  c.restore();
   c.restore();
   c.save();
   c.translate(400, chin);
   c.scale(zoom, zoom);
   c.translate(0, s.mode === 'mix' ? 7 : 9);
-  outfit(c, images, s);
+  outfit(c, images, s, pose);
   c.restore();
   c.save();
-  c.translate(400, chin);
-  c.scale(k, k);
-  if (hair === 0) portrait(c, hairLayer(c, images.curl, tone, 5));
+  positionHead();
+  if (hair === 0) {
+    c.save();
+    c.translate(-110, -50);
+    c.rotate(lag * 0.55);
+    c.translate(110, 50);
+    portrait(c, hairLayer(c, images.curl, tone, 5));
+    c.restore();
+  }
   cosmetics(c, s);
   if (pin != null) {
     const [pinX, pinY] =
@@ -268,6 +311,14 @@ export function drawRoyal(c, images, s, room) {
           ][hair];
     const w = pin === 9 ? 150 : 76;
     c.drawImage(images['tool' + pin], pinX - w / 2, pinY - w / 2, w, w);
+  }
+  c.restore();
+  if (glint) {
+    c.save();
+    c.globalAlpha = glint;
+    for (const d of [-1, 1])
+      sparkle(c, 400 + d * (room < 2 ? 235 : 129), chin + (room < 2 ? -113 : 150) - glint * 65, glint * 16);
+    c.restore();
   }
   c.restore();
   if (room === 3)
