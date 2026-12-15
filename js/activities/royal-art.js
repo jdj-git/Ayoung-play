@@ -31,8 +31,9 @@ export const royalFiles = [
 export function asset(key) {
   return globalThis.royalPacked?.[key] || 'royal/' + key + '.webp';
 }
-export function layout(room) {
-  const k = [0.98, 1.76, 0.475, 0.475, 0.475][room];
+export function layout(room, look = {}) {
+  const tall = bandShapes[look.pin] || [12, 19].includes(look.hair);
+  const k = [0.98, tall ? 1.59 : 1.76, 0.475, 0.475, 0.475][room];
   return { k, chin: [417, 647, 199, 199, 199][room], zoom: k / 0.5 };
 }
 function oval(c, x, y, w, h, color) {
@@ -645,10 +646,78 @@ function cosmetics(c, s) {
     c.restore();
   }
 }
+// The face is tilted. Measure the arch from the eye line in hair space,
+// independently of the height of the ears, bow or horn above it.
+const bandFits = [
+  // centre, crown height above eyes, width at temples
+  [0, 157, 302],
+  [0, 148, 295],
+  [1, 151, 282],
+  [1, 142, 280],
+  [0, 146, 284],
+  [0, 150, 299],
+  [1, 151, 303],
+  [1, 147, 293],
+  [0, 153, 297],
+  [0, 146, 283],
+  [0, 142, 284],
+  [0, 146, 287],
+  [0, 148, 284],
+  [0, 151, 290],
+  [0, 152, 297],
+  [0, 148, 292],
+  [0, 154, 298],
+  [0, 155, 299],
+  [0, 145, 283],
+  [0, 149, 286],
+  [0, 146, 287],
+];
+const bandShapes = {
+  12: [0.49, 102, 222, 28],
+  13: [0.3, 70, 246, 24],
+  17: [0.57, 110, 234, 31],
+};
+const bandCache = new WeakMap();
+function headband(c, source, pin, hair) {
+  const [cx, height, span] = bandFits[hair];
+  const narrow = [1, 2, 10, 13, 19, 20].includes(hair);
+  const high = height - (narrow ? 14 : 7);
+  const width = span - (narrow ? 23 : 9);
+  const [split, ear, baseWidth, clearance] = bandShapes[pin];
+  const topWidth = baseWidth - (narrow ? 14 : 0);
+  const above = Math.min(ear, 377 - 118 - high);
+  const lower = high - clearance;
+  const id = [width, above, lower, topWidth].join('/');
+  let entry = bandCache.get(source);
+  if (entry?.id !== id) {
+    const w = width * 2,
+      h = (above + lower) * 2;
+    const layer = c.canvas.ownerDocument?.createElement('canvas') ?? new c.canvas.constructor(w, h);
+    layer.width = w;
+    layer.height = h;
+    const g = layer.getContext('2d');
+    const seam = above * 2;
+    for (let r = 0; r < h; r++) {
+      const t = Math.max(0, (r - seam) / (h - seam));
+      const span = 2 * (topWidth + (width - topWidth) * smooth(0, 0.78, t));
+      const sy = source.height * (r < seam ? (split * r) / seam : split + (1 - split) * t);
+      const dh = source.height * (r < seam ? split / seam : (1 - split) / (h - seam));
+      g.globalAlpha = 1 - smooth(0.7, 0.97, t);
+      g.drawImage(source, 0, sy, source.width, dh, (w - span) / 2, r, span, 1);
+    }
+    entry = { id, layer };
+    bandCache.set(source, entry);
+  }
+  c.save();
+  hairSpace(c);
+  c.translate(cx, -high);
+  c.drawImage(entry.layer, -width / 2, -above, width, above + lower);
+  c.restore();
+}
 export function drawRoyal(c, images, s, room, pose = {}) {
   const { lift = 0, bend = 0, tilt = 0, hair: lag = 0, blink = 0, glint = 0 } = pose;
   const { hair, tone = 0, pin } = s,
-    { k, chin, zoom } = layout(room);
+    { k, chin, zoom } = layout(room, s);
   c.save();
   c.scale(c.canvas.width / 800, c.canvas.height / 800);
   c.imageSmoothingQuality = 'high';
@@ -749,22 +818,21 @@ export function drawRoyal(c, images, s, room, pose = {}) {
     const e = garment(c, images, s, 'ear');
     for (const d of [-1, 1]) c.drawImage(e, -12 + 92 * d - 11, -77 - 17 * d, 22, 33);
   }
-  if (pin != null) {
-    const band = [12, 13, 17].includes(pin),
-      crown = [9, 14, 15].includes(pin);
-    const [px, py] = band
-      ? [-42, -246]
-      : crown
-        ? [-44, [-270, -252, -273, -241, -257][hair] ?? -256]
-        : ([
-            [-111, -197],
-            [-119, -171],
-            [-128, -198],
-            [69, -163],
-            [-115, -205],
-          ][hair] ?? [-117, -198]);
+  if (bandShapes[pin]) {
+    headband(c, garment(c, images, s, 'pin'), pin, hair);
+  } else if (pin != null) {
+    const crown = [9, 14, 15].includes(pin);
+    const [px, py] = crown
+      ? [-44, [-270, -252, -273, -241, -257][hair] ?? -256]
+      : ([
+          [-111, -197],
+          [-119, -171],
+          [-128, -198],
+          [69, -163],
+          [-115, -205],
+        ][hair] ?? [-117, -198]);
     const item = garment(c, images, s, 'pin');
-    const w = band ? 249 : crown ? 150 : 76,
+    const w = crown ? 150 : 76,
       h = (w * item.height) / item.width;
     c.save();
     c.translate(px, py);

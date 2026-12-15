@@ -507,8 +507,9 @@ export default {
       for (const [x, y] of targets) {
         const ring = document.createElement('span');
         ring.className = 'faceHint';
-        ring.style.left = x / 8 + '%';
-        ring.style.top = y / 8 + '%';
+        const { chin, k } = layout(1, state);
+        ring.style.left = (400 + ((x - 400) * k) / 1.76) / 8 + '%';
+        ring.style.top = (chin + ((y - 647) * k) / 1.76) / 8 + '%';
         effects.append(ring);
         if (!reduced())
           ring.animate?.(
@@ -536,7 +537,7 @@ export default {
     function rub(e) {
       if (!drag || drag.id !== e.pointerId) return;
       const r = canvas.getBoundingClientRect(),
-        { chin, k } = layout(1);
+        { chin, k } = layout(1, state);
       const px = (800 * (e.clientX - r.left)) / r.width,
         py = (800 * (e.clientY - r.top)) / r.height;
       const distance = Math.hypot(px - drag.x, py - drag.y);
