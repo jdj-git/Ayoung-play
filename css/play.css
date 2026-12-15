@@ -1540,3 +1540,39 @@ button:focus-visible{outline:4px solid #734d97;outline-offset:2px}
  #home .card span{font-size:14px;padding:.1em .55em}
  #home .tell{width:36px}
 }
+
+/* 그림 고르기 */
+.book-switch {
+  display:grid; grid-template-columns:1fr 1fr; gap:7px;
+  position:sticky; top:-12px; z-index:3; padding:8px 0 12px; background:#fff;
+}
+.book-switch button {
+  border-radius:19px; min-height:54px; background:#fff3f7; color:#774056;
+  display:flex; align-items:center; justify-content:center; gap:5px;
+  font-size:clamp(15px,1.8vw,19px); border:2px solid #ffe1ea;
+}
+.book-switch button[aria-pressed=true] {
+  background:#ffdeee; border-color:#ed699d; color:#92295b; box-shadow:0 3px #f0a6c2;
+}
+.book-switch img { width:39px; border-radius:50%; }
+.book-switch span {font-size:29px}
+.ping-list .grid {grid-template-columns:repeat(auto-fill,minmax(83px,1fr));gap:7px}
+.ping-list .opt {width:100%;min-height:97px;aspect-ratio:auto;padding:4px;background:#fffafa; border:2px solid #f6deeb; font-size:16px;}
+.ping-list .opt.on {border-color:#e74888; background:#ffe1ed}
+.ping-list img {height:66px; width:100%; object-fit:contain;mix-blend-mode:multiply}
+.ping-ref {
+  position:absolute; top:1%; right:3%; z-index:3;
+  height:18%; min-height:52px; max-height:126px;
+  padding:4px 10px; display:flex; align-items:center; gap:5px;
+  background:#fff9fc; color:#893763; border:2px solid #f9b7d4;
+  box-shadow:0 4px 0 #f9d8e7; border-radius:19px; font-size:clamp(14px,2vw,22px);
+}
+.ping-ref img {height:100%; aspect-ratio:1;object-fit:contain; border-radius:14px}
+.ping-ref b {background:#cf4683;color:white;border-radius:50%;width:1.5em;line-height:1.5}
+.ping-ref.big {height:47%; max-height:340px;max-width:88%; flex-direction:column; padding:8px 20px}
+.ping-ref.big img {min-height:0;max-width:100%;flex:1}
+.ping-ref.big b {position:absolute;top:5px;right:5px}
+@media (max-width:560px) {
+  .ping-ref {font-size:14px;padding:3px 6px}
+  .book-switch {top:-12px;padding:4px 0 8px}
+}

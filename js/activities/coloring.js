@@ -1,3 +1,4 @@
+import { pings } from './pings.js';
 import { speak } from '../speech.js';
 import { sfx } from '../sfx.js';
 import { COLORS, optionGrid, swatchGrid, buildTabs } from '../ui.js';
@@ -85,7 +86,8 @@ export default {
       layer,
       areas,
       drag;
-    if (!pages[page]) page = 'bunny';
+    let showPings = !!pings[page];
+    if (!pages[page] && !showPings) page = 'bunny';
     if (page === 'blank') mode = 'pen';
     const book = {},
       history = {};
@@ -148,16 +150,53 @@ export default {
         layer,
       );
     }
+    function paintArea(a, value) {
+      a.setAttribute('fill', value);
+      if (pings[page]) {
+        a.setAttribute('stroke', value);
+        a.setAttribute('stroke-width', '0.85');
+        a.setAttribute('stroke-linejoin', 'round');
+      }
+    }
+    function pickArea(ev) {
+      const exact = ev.target.closest('.f');
+      if (exact || !pings[page]) return exact;
+      // Let a small finger landing on the printed outline reach the nearest patch.
+      for (const radius of [2, 5, 8]) {
+        for (let i = 0; i < 8; i++) {
+          const angle = i * Math.PI / 4;
+          const hit = document.elementFromPoint(ev.clientX + radius * Math.cos(angle),
+            ev.clientY + radius * Math.sin(angle))?.closest('.f');
+          if (hit && svg.contains(hit)) return hit;
+        }
+      }
+    }
     function draw() {
       state = book[page] ??= read('paint-' + page, { fills: {}, lines: [] });
-      stage.innerHTML = `<svg viewBox="0 0 400 420"><defs><linearGradient id="magicPen" gradientUnits="userSpaceOnUse" x1="0" x2="115" y1="0" y2="72" spreadMethod="reflect">${['#ff5688', '#ff993d', '#ffdc34', '#50d696', '#52baf9', '#9760e5'].map((v, i) => `<stop offset="${i / 5}" stop-color="${v}"/>`).join('')}</linearGradient></defs>${pages[page].svg}<g class="lines" pointer-events="none"></g></svg>`;
+      stage.innerHTML = `<svg viewBox="0 0 400 420"><defs><linearGradient id="magicPen" gradientUnits="userSpaceOnUse" x1="0" x2="115" y1="0" y2="72" spreadMethod="reflect">${['#ff5688', '#ff993d', '#ffdc34', '#50d696', '#52baf9', '#9760e5'].map((v, i) => `<stop offset="${i / 5}" stop-color="${v}"/>`).join('')}</linearGradient></defs>${(pings[page] || pages[page]).svg}<g class="lines" pointer-events="none"></g></svg>`;
       svg = stage.querySelector('svg');
       layer = svg.querySelector('.lines');
       areas = [...svg.querySelectorAll('.f')];
       areas.forEach((a, i) => {
-        if (state.fills[i]) a.setAttribute('fill', state.fills[i]);
+        if (state.fills[i]) paintArea(a, state.fills[i]);
       });
       state.lines.forEach(stroke);
+      const example = pings[page];
+      if (example) {
+        const ref = document.createElement('button');
+        ref.className = 'ping-ref';
+        ref.setAttribute('aria-expanded', 'false');
+        ref.setAttribute('aria-label', example.label + ' 색깔 보기');
+        ref.innerHTML = `<img alt="" src="${example.ref}"><span>${example.label}</span><b aria-hidden="true">＋</b>`;
+        ref.onclick = () => {
+          const big = ref.classList.toggle('big');
+          ref.setAttribute('aria-expanded', String(big));
+          ref.querySelector('b').textContent = big ? '−' : '＋';
+          sfx.tap();
+          if (big) speak(example.label + '! 같은 색을 찾아볼까?');
+        };
+        stage.appendChild(ref);
+      }
     }
     draw();
     stage.addEventListener('pointerdown', (ev) => {
@@ -165,25 +204,25 @@ export default {
       let { x, y } = point(svg, ev);
       if (x < 0 || x > 400 || y < 0 || y > 420) return;
       if (mode === 'erase' && !state.lines.length) {
-        const a = ev.target.closest('.f');
+        const a = pickArea(ev);
         if (a) {
           undoPoint();
           delete state.fills[areas.indexOf(a)];
-          a.setAttribute('fill', 'white');
+          paintArea(a, 'white');
           sfx.swish();
           persist();
         }
         return;
       }
       if (mode === 'fill') {
-        let a = ev.target.closest('.f');
+        let a = pickArea(ev);
         if (!a) {
           speak('그림 안쪽을 콕 눌러 봐.');
           return;
         }
         undoPoint();
         state.fills[areas.indexOf(a)] = color;
-        a.setAttribute('fill', color);
+        paintArea(a, color);
         a.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 360 });
         sfx.pop();
         persist();
@@ -253,23 +292,49 @@ export default {
     };
     const mini = (key) => ({ key, label: art[key][0], html: icon(key) });
     function choose(panel) {
-      optionGrid(
-        panel,
-        Object.keys(pages).map((key) =>
-          art[key]
-            ? mini(key)
-            : { key, emoji: key === 'blank' ? '📄' : pages[key].emoji, label: pages[key].label },
-        ),
-        page,
-        (it) => {
-          page = it.key;
-          write('last-page', page);
-          refresh();
-          pop(svg);
-          tabs.select(page === 'blank' ? 2 : 1, false);
-          speak(it.label + (page === 'blank' ? '에 쓱쓱 그려 봐!' : '! 색을 고르고 콕 눌러 봐!'));
-        },
-      );
+      const switcher = document.createElement('div');
+      switcher.className = 'book-switch';
+      panel.appendChild(switcher);
+      const list = document.createElement('div');
+      panel.appendChild(list);
+      for (const [i, name] of ['기본 그림', '티니핑'].entries()) {
+        const btn = document.createElement('button');
+        btn.innerHTML = (i ? `<img src="${pings.ping0.ref}" alt="">` : '<span aria-hidden="true">🎨</span>') + name;
+        btn.onclick = () => {
+          showPings = !!i;
+          sfx.tap();
+          speak(i ? '티니핑 친구를 골라 봐!' : '어떤 그림이 좋아?');
+          renderList();
+        };
+        switcher.appendChild(btn);
+      }
+      function renderList() {
+        panel.scrollTop = 0;
+        list.replaceChildren();
+        Array.from(switcher.children).forEach((b, i) => b.setAttribute('aria-pressed', String(!!i === showPings)));
+        list.className = showPings ? 'ping-list' : '';
+        const friends = Object.entries(pings).map(([key, it]) => ({
+          key, label: it.label, html: `<img alt="" src="${it.ref}"><span>${it.label}</span>`
+        }));
+        optionGrid(
+          list,
+          showPings ? friends : Object.keys(pages).map((key) =>
+            art[key]
+              ? mini(key)
+              : { key, emoji: key === 'blank' ? '📄' : pages[key].emoji, label: pages[key].label },
+          ),
+          page,
+          (it) => {
+            page = it.key;
+            write('last-page', page);
+            refresh();
+            pop(svg);
+            tabs.select(page === 'blank' ? 2 : 1, false);
+            speak(pings[page] ? it.label + '! 위에 있는 그림을 보고 색칠해 봐!' : it.label + (page === 'blank' ? '에 쓱쓱 그려 봐!' : '! 색을 고르고 콕 눌러 봐!'));
+          },
+        );
+      }
+      renderList();
     }
     function palette(panel) {
       const grid = swatchGrid(panel, colors, color, (c, n) => {
