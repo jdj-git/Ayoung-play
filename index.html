@@ -16,32 +16,24 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/play.css">
 </head>
 <body>
-  <!-- 첫 화면: 소리를 켜려면 아이가 한 번 눌러야 해요 (iPad 규칙) -->
-  <div id="start" class="start">
-    <div class="start-inner">
-      <div class="start-emoji">🐶🎨🎂</div>
-      <h1><span class="name"></span>의 놀이방</h1>
-      <button id="startBtn" class="start-btn">놀자! ▶</button>
-    </div>
-  </div>
-
   <section id="home" class="screen" hidden>
-    <header class="home-head">
-      <h1 id="homeTitle" title="길게 누르면 엄마·아빠 화면"><span class="name"></span>의 놀이방 🌈</h1>
-    </header>
-    <div class="cards">
-      <button class="card c-coloring" data-go="coloring"><span class="card-emoji">🖍️🐶</span><span class="card-label">색칠하기</span></button>
-      <button class="card c-cake" data-go="cake"><span class="card-emoji">🎂🍓</span><span class="card-label">케이크 꾸미기</span></button>
-      <button class="card c-puppy" data-go="puppy"><span class="card-emoji">🐕🎀</span><span class="card-label">강아지 옷 입히기</span></button>
-      <button class="card c-doll" data-go="doll"><span class="card-emoji">💇‍♀️👗</span><span class="card-label">미용실 & 드레스룸</span></button>
-    </div>
-  </section>
-
-  <section id="coloring" class="screen" hidden></section>
+<header class="home-head">
+<button id="listen" class="round" aria-label="놀이 안내 듣기">🔊</button>
+<h1 id="homeTitle" title="길게 누르면 엄마·아빠 화면"><span class="name"></span>의 놀이방</h1>
+<button id="albumBtn" class="round" aria-label="내 작품 앨범">🖼️</button>
+</header>
+<div class="cards"></div>
+</section>
+<section id="garden" class="screen" hidden></section>
+<section id="sea" class="screen" hidden></section>
+<dialog id="album"><header><h2>🖼️ 내 작품</h2><button class="round" aria-label="닫기">✕</button></header><div class="shelf"></div></dialog>
+<section id="coloring" class="screen" hidden></section>
   <section id="cake" class="screen" hidden></section>
   <section id="puppy" class="screen" hidden></section>
+  <section id="princess" class="screen" hidden></section>
   <section id="doll" class="screen" hidden></section>
 
   <!-- 엄마·아빠 화면: 제목을 2초 길게 누르면 열려요 -->

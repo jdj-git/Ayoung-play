@@ -6,9 +6,126 @@ import { startActivity, stopActivity, markDone, getStats, resetStats } from './s
 import coloring from './activities/coloring.js';
 import cake from './activities/cake.js';
 import puppy from './activities/puppy.js';
+import princess from './activities/princess.js';
+import { asset } from './activities/royal-art.js';
 import doll from './activities/salon.js';
 
-const ACTIVITIES = { coloring, cake, puppy, doll };
+import { garden, sea } from './activities/worlds.js';
+import { cover } from './art.js';
+import { pop, read, write } from './play.js';
+const ACTIVITIES = { coloring, doll, princess, cake, puppy, garden, sea };
+const cards = [
+  ['coloring', '그림 놀이', 'bunny', 'palette', '#ffd780', '#fff2bc'],
+  ['princess', '공주 미용실', 'girl', 'bow', '#efb1d7', '#ffe0ef'],
+  ['cake', '케이크 꾸미기', 'cake', 'ice', '#ffb894', '#ffe2cc'],
+  ['puppy', '강아지 옷장', 'puppy', 'heart', '#ceb8ff', '#efe2ff'],
+  ['garden', '마법 정원', 'pot', 'butterfly', '#aee5a5', '#e3f9be'],
+  ['sea', '바다 친구들', 'fish', 'jelly', '#83d4f7', '#cef8ff'],
+];
+const names = Object.fromEntries(cards.map(([id, name]) => [id, name]));
+names.doll = '인형 미용실';
+document.querySelector('.cards').innerHTML = cards
+  .map(
+    ([id, name, hero, side, a, b], i) =>
+      `<div class="tile" style="--color:${a};--pale:${b};--i:${i}"><button class="card" data-go="${id}">${id === 'princess' ? `<img class="royalCover" alt="" src="${asset('cover0')}"/>` : cover(hero, side)}<span>${name}</span></button><button class="tell" aria-label="${name} 듣기" data-tell="${id}">🔊</button></div>`,
+  )
+  .join('');
+const intro = CALL + ', 하고 싶은 그림을 콕 눌러 봐. 소리 버튼을 누르면 이름을 들을 수 있어!';
+document.querySelector('#listen').onclick = () => speak(intro);
+document.querySelectorAll('[data-tell]').forEach(
+  (b) =>
+    (b.onclick = () => {
+      const id = b.dataset.tell;
+      pop(b.previousElementSibling.querySelector('svg') || b.previousElementSibling.querySelector('img'));
+      speak(names[id] + '! ' + ACTIVITIES[id].intro);
+    }),
+);
+document.addEventListener('pointerdown', unlockAudio, { once: true });
+const album = document.querySelector('#album');
+const shelf = album.querySelector('.shelf');
+let photos = read('photos', []);
+function openAlbum() {
+  shelf.replaceChildren();
+  photos.forEach(({ url, label }) => {
+    const b = document.createElement('button'),
+      image = new Image();
+    image.src = url;
+    image.alt = label;
+    b.append(image);
+    b.onclick = () => {
+      b.classList.toggle('large');
+      speak(label);
+      b.scrollIntoView({ block: 'nearest' });
+    };
+    shelf.append(b);
+  });
+  if (!photos.length) shelf.innerHTML = '<p>📷 → 🖼️</p>';
+  album.showModal();
+  speak(
+    photos.length
+      ? '아영이의 작품이야! 크게 보고 싶은 그림을 눌러 봐.'
+      : '카메라를 누르면 여기에 그림이 모여!',
+  );
+}
+document.querySelector('#albumBtn').onclick = openAlbum;
+album.querySelector('button').onclick = () => album.close();
+function snapshot(stage, id) {
+  if (id === 'princess') {
+    if (stage.dataset.loading) {
+      speak('조금만 기다려 줘!');
+      return;
+    }
+    const thumb = document.createElement('canvas');
+    thumb.width = thumb.height = 700;
+    thumb.getContext('2d').drawImage(stage.querySelector('canvas'), 0, 0, 700, 700);
+    return storePhoto(thumb.toDataURL('image/jpeg', 0.86), id, stage);
+  }
+  const src = stage.querySelector(id === 'doll' ? '.charsvg' : 'svg');
+  if (!src) return;
+  const svg = src.cloneNode(true);
+  svg.setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns', 'http://www.w3.org/2000/svg');
+  svg.removeAttribute('style');
+  svg.querySelectorAll('.drops,.yum').forEach((x) => x.remove());
+  const view = src.viewBox.baseVal;
+  svg.setAttribute('width', Math.round(view.width));
+  svg.setAttribute('height', Math.round(view.height));
+  const bg = document.createElementNS(src.namespaceURI, 'rect');
+  for (const [attr, val] of Object.entries({
+    x: view.x,
+    y: view.y,
+    width: view.width,
+    height: view.height,
+    fill: id === 'doll' ? '#ffeaf5' : 'white',
+    stroke: 'none',
+  }))
+    bg.setAttribute(attr, val);
+  svg.prepend(bg);
+  if (id === 'doll') {
+    let scene = stage.querySelector('.scene svg').cloneNode(true);
+    for (const [attr, val] of Object.entries({
+      x: view.x,
+      y: view.y,
+      width: view.width,
+      height: view.height,
+    }))
+      scene.setAttribute(attr, val);
+    bg.after(scene);
+  }
+  const url =
+    'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+  storePhoto(url,id,stage);
+}
+function storePhoto(url, id, stage) {
+  const next = [{ url, label: names[id] }, ...photos.filter((x) => x.url !== url)].slice(0, 20);
+  if (!write('photos', next)) {
+    speak('저장할 자리가 부족해. 엄마 아빠를 불러 줘.');
+    return;
+  }
+  photos = next;
+  sfx.sparkle();
+  pop(stage);
+  speak('찰칵! 앨범에 담았어!');
+}
 
 document.querySelectorAll('.name').forEach((n) => (n.textContent = NAME_I));
 
@@ -21,7 +138,7 @@ function show(id) {
 
 function route() {
   const id = location.hash.slice(1);
-  const act = ACTIVITIES[id];
+  const act = Object.hasOwn(ACTIVITIES, id) ? ACTIVITIES[id] : null;
   if (!act) {
     stopActivity();
     show('home');
@@ -38,16 +155,26 @@ function route() {
       },
     });
     act.mount({ stage, tools });
+    el.querySelector('.help').onclick = () => speak(stage.dataset.guide || act.intro);
+    el.querySelector('.camera').onclick = () => snapshot(stage, id);
     mounted.add(id);
   }
   show(id);
   startActivity(id);
-  speak(act.intro);
+  speak(id === 'doll' || id === 'princess' ? el.querySelector('.stage').dataset.guide : act.intro);
 }
 
 function goHome() {
-  if (location.hash) history.back();
-  else route();
+  if (history.state?.playroom) {
+    history.back();
+  } else {
+    try {
+      history.replaceState(null, '', location.href.split('#')[0]);
+      route();
+    } catch {
+      location.hash = '';
+    }
+  }
   setTimeout(() => speak(`${CALL}, 또 뭐 하고 놀까?`), 150);
 }
 
@@ -56,21 +183,19 @@ window.addEventListener('hashchange', route);
 document.querySelectorAll('[data-go]').forEach((b) =>
   b.addEventListener('click', () => {
     sfx.pop();
-    location.hash = b.dataset.go;
+    try {
+      history.pushState({ playroom: true }, '', '#' + b.dataset.go);
+    } catch {
+      location.hash = b.dataset.go;
+      return;
+    }
+    route();
   }),
 );
 
-// ---------- 시작 버튼 (소리 켜기) ----------
-document.getElementById('startBtn').addEventListener('click', () => {
-  unlockAudio();
-  sfx.yay();
-  document.getElementById('start').hidden = true;
-  route();
-  if (!location.hash) speak(`${CALL} 안녕! 오늘은 뭐 하고 놀까?`);
-});
-
+route();
 // ---------- 엄마·아빠 화면: 제목 2초 길게 누르기 ----------
-const NAMES = { coloring: '색칠하기', cake: '케이크 꾸미기', puppy: '강아지 옷 입히기', doll: '미용실 & 드레스룸' };
+const NAMES = names;
 let pressTimer = null;
 const title = document.getElementById('homeTitle');
 title.addEventListener('pointerdown', () => {
@@ -88,6 +213,9 @@ function fmt(sec) {
 }
 
 function openParent() {
+  const reset = document.getElementById('resetStats');
+  delete reset.dataset.armed;
+  reset.textContent = '기록 지우기';
   const s = getStats();
   const rows = Object.keys(NAMES)
     .map((id) => ({ id, ...(s[id] || { opens: 0, seconds: 0, done: 0 }) }))
@@ -102,7 +230,9 @@ function openParent() {
       .join('');
   document.getElementById('parent').hidden = false;
 }
-document.getElementById('closeParent').addEventListener('click', () => (document.getElementById('parent').hidden = true));
+document
+  .getElementById('closeParent')
+  .addEventListener('click', () => (document.getElementById('parent').hidden = true));
 document.getElementById('resetStats').addEventListener('click', (e) => {
   const b = e.currentTarget;
   if (b.dataset.armed) {
@@ -118,13 +248,6 @@ document.getElementById('resetStats').addEventListener('click', (e) => {
 
 // 두 손가락 확대, 더블탭 확대 막기 (iPad)
 document.addEventListener('gesturestart', (e) => e.preventDefault());
-let lastTouch = 0;
-document.addEventListener('touchend', (e) => {
-  const now = Date.now();
-  if (now - lastTouch < 300) e.preventDefault();
-  lastTouch = now;
-}, { passive: false });
-
 // ---------- 오프라인/홈 화면 설치 ----------
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   navigator.serviceWorker.register('sw.js').catch(() => {});

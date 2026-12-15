@@ -1,0 +1,502 @@
+import { CALL } from '../config.js';
+import { read, write } from '../play.js';
+import { speak } from '../speech.js';
+import { sfx } from '../sfx.js';
+import { celebrate } from '../ui.js';
+import { markDone } from '../stats.js';
+import { drawRoyal, tones, layout, asset, royalFiles } from './royal-art.js';
+
+const names = ['미용실', '화장대', '드레스룸', '무도회'];
+const guides = [
+  CALL + ' 안녕! 마음에 드는 머리를 골라 봐.',
+  '붓이나 립스틱을 고르고, 색을 골라서 살살 문질러 봐!',
+  '드레스도 입고, 윗옷과 치마도 골라 봐. 구두도 신어 볼까?',
+  '무도회에 왔어! 빛나는 별 세 개를 찾아서 콕 눌러 줘.',
+];
+const hairNames = ['긴 웨이브', '앞머리 단발', '진주 올림머리', '리본 양 갈래', '옆으로 묶은 머리'];
+const dresses = ['보라 별빛', '분홍 장미', '파란 눈꽃', '금빛 해바라기'];
+const pins = ['보라 리본', '보석 왕관', '꽃핀', '나비 핀'];
+const colors = ['#ff7c88', '#ff945f', '#ed63b4', '#b988fd'];
+const basics = { hair: 0, dress: 0, pin: null, top: 0, skirt: 0, shoe: 0, mode: 'gown', tone: 0 };
+const sprite = (key) => `<img alt="" draggable="false" src="${asset(key)}"/>`;
+const tool = (n) => sprite('tool' + n);
+const littleStar =
+  '<svg viewBox="0 0 80 80" aria-hidden="true"><path fill="#ffcd42" stroke="#fff8cb" stroke-width="5" stroke-linejoin="round" d="M40 5 51 27 76 31 58 49 62 73 40 61 18 73 22 49 4 31 29 27Z"/><path d="M26 37l9-2 4-10" stroke="white" stroke-width="5" stroke-linecap="round" fill="none"/></svg>';
+
+export default {
+  title: '별빛 공주',
+  intro: guides[0],
+  mount({ stage, tools }) {
+    const screen = stage.closest('.screen');
+    const state = { ...basics, make: {}, ...read('princess', {}) };
+    if (!state.portraitVersion && state.hair === 4) state.hair = 0;
+    state.portraitVersion = 9;
+    for (const [oldKey, targets] of Object.entries({
+      blush: ['brushL', 'brushR'],
+      lip: ['lip'],
+      glow: ['starL', 'starR'],
+    })) {
+      if (state[oldKey]) for (const target of targets) state.make[target] = [state[oldKey], 1];
+      delete state[oldKey];
+    }
+    const images = {};
+    let room = 0,
+      color = null,
+      brush = null,
+      category = state.mode === 'mix' ? 1 : 0,
+      ready = false,
+      tally = 0;
+    const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1060;
+    canvas.setAttribute('aria-label', '꾸민 공주님');
+    const frame = document.createElement('div');
+    frame.className = 'royalFrame';
+    const effects = document.createElement('div');
+    effects.className = 'royalFX';
+    const stars = document.createElement('div');
+    stars.className = 'royalStars';
+    frame.append(canvas, effects, stars);
+    stage.append(frame);
+    const ctx = canvas.getContext('2d');
+    const nav = document.createElement('nav');
+    nav.className = 'royalNav';
+    const panel = document.createElement('div');
+    panel.className = 'royalPanel';
+    const footer = document.createElement('div');
+    footer.className = 'royalFoot';
+    tools.append(nav, panel, footer);
+    const next = screen.querySelector('[data-act=done]');
+    screen.querySelector('.camera').innerHTML = tool(15);
+    function button(parent, label, html, act, on = false) {
+      const b = document.createElement('button');
+      b.innerHTML = html;
+      b.setAttribute('aria-label', label);
+      b.className = 'royalBtn' + (on ? ' chosen' : '');
+      b.onclick = act;
+      parent.append(b);
+      return b;
+    }
+    function render() {
+      if (ready) drawRoyal(ctx, images, state, room);
+      write('princess', state);
+    }
+    function burst(x = 50, y = 45, n = 12) {
+      if (reduced()) return;
+      for (let i = 0; i < n; i++) {
+        const a = (i * 2 * Math.PI) / n,
+          r = 65 + Math.random() * 85;
+        const bit = document.createElement('i');
+        bit.textContent = i % 3 ? '✦' : '✧';
+        bit.style.left = x + '%';
+        bit.style.top = y + '%';
+        effects.append(bit);
+        bit.animate?.(
+          [
+            { opacity: 0, transform: 'scale(.2)' },
+            { opacity: 1, offset: 0.24 },
+            {
+              opacity: 0,
+              transform: `translate(${r * Math.cos(a)}px,${r * Math.sin(a)}px) rotate(90deg) scale(.75)`,
+            },
+          ],
+          { duration: 780, delay: i * 12, easing: 'ease-out' },
+        );
+        setTimeout(() => bit.remove(), 1050);
+      }
+    }
+    function change(part, value, say, prop, x = 50, y = 40) {
+      // Keep the previous drawing visible until the tool sweeps across it.
+      if (ready && !reduced()) {
+        effects.replaceChildren();
+        const old = document.createElement('canvas');
+        old.width = old.height = 800;
+        old.getContext('2d').drawImage(canvas, 0, 0, 800, 800);
+        effects.append(old);
+        old.animate?.(
+          [
+            { clipPath: 'inset(0 0 0 0)', opacity: 1 },
+            { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.2 },
+            { clipPath: 'inset(0 0 0 100%)', opacity: 0 },
+          ],
+          { duration: 550, easing: 'ease-in-out', fill: 'forwards' },
+        );
+        setTimeout(() => old.remove(), 570);
+      }
+      if (part) state[part] = value;
+      render();
+      controls();
+      if (prop === 2) sfx.snip();
+      else if (prop === 1) sfx.whoosh();
+      else sfx.sparkle();
+      speak(say);
+      if (reduced()) return;
+      if (prop != null) {
+        const item = document.createElement('div');
+        item.className = 'magicTool';
+        item.innerHTML = tool(prop);
+        item.style.left = x + '%';
+        item.style.top = y + '%';
+        effects.append(item);
+        item.animate?.(
+          [
+            { opacity: 0, transform: 'translate(60%,40%) rotate(18deg)' },
+            { opacity: 1, transform: 'translate(-35%,-45%) rotate(-22deg)', offset: 0.42 },
+            { opacity: 1, transform: 'translate(-55%,5%)', offset: 0.72 },
+            { opacity: 0, transform: 'translate(-10%,48%)' },
+          ],
+          { duration: 720 },
+        );
+        setTimeout(() => item.remove(), 740);
+      }
+      burst(x, y);
+      if (part === 'dress' || part === 'hair') {
+        const veil = document.createElement('div');
+        veil.className = 'royalSweep';
+        effects.append(veil);
+        setTimeout(() => veil.remove(), 760);
+      }
+    }
+    function starGame() {
+      stars.replaceChildren();
+      tally = 0;
+      [
+        [17, 27],
+        [80, 44],
+        [21, 70],
+      ].forEach(([x, y], i) => {
+        const b = button(stars, '별 ' + (i + 1), littleStar, () => {
+          if (b.disabled) return;
+          b.disabled = true;
+          b.remove();
+          tally++;
+          burst(x, y);
+          sfx.sparkle();
+          if (tally === 3) {
+            markDone('princess');
+            celebrate(CALL + '! 별을 다 모았어!');
+            controls();
+          } else {
+            controls();
+            speak(tally === 1 ? '하나!' : '둘! 하나 더 찾아볼까?');
+          }
+        });
+        b.style.left = x + '%';
+        b.style.top = y + '%';
+        b.style.animationDelay = -i * 0.3 + 's';
+      });
+    }
+    function go(to, voice = true) {
+      finish();
+      room = to;
+      stage.dataset.guide = guides[room];
+      screen.querySelector('h2').textContent = names[room];
+      stage.style.backgroundImage = 'url("' + asset('room' + room) + '")';
+      next.textContent = room === 3 ? '↻ 다시' : '다음 ➜';
+      effects.replaceChildren();
+      stars.replaceChildren();
+      if (room === 3) starGame();
+      render();
+      controls();
+      panel.scrollTop = 0;
+      if (voice) {
+        if (!reduced()) canvas.animate?.([{ opacity: 0.42 }, { opacity: 1 }], { duration: 420 });
+        sfx.pop();
+        speak(guides[room]);
+        burst();
+      }
+    }
+
+    const swatch = (hex) =>
+      '<i style="background:radial-gradient(circle at 33% 22%,#fff,' +
+      hex +
+      ' 48%, ' +
+      hex +
+      ' 76%,#954970)"></i>';
+    let drag = null;
+    function finish() {
+      if (!drag) return;
+      drag.icon.remove();
+      if (drag.changed) {
+        write('princess', state);
+        sfx.sparkle();
+        burst(drag.x / 8, drag.y / 8, 5);
+      }
+      drag = null;
+    }
+    function rub(e) {
+      if (!drag || drag.id !== e.pointerId) return;
+      const r = canvas.getBoundingClientRect(),
+        { chin, k } = layout(1);
+      const px = (800 * (e.clientX - r.left)) / r.width,
+        py = (800 * (e.clientY - r.top)) / r.height;
+      const distance = Math.hypot(px - drag.x, py - drag.y);
+      drag.x = px;
+      drag.y = py;
+      drag.icon.style.left = px / 8 + '%';
+      drag.icon.style.top = py / 8 + '%';
+      // Undo the portrait's tilt before checking cheek, eye and mouth hits.
+      const x = (px - 400) / k + 11;
+      const y = (py - chin) / k + x * 0.18;
+      if (!distance || Math.abs(x) > 134 || y < -180 || y > -5) return;
+      const side = x < 0 ? 'L' : 'R';
+      const lip = Math.abs(x - 5) < 45 && y > -68;
+      const cheek = Math.abs(x) > 16 && y > -113 && y < -44;
+      const star = Math.abs(x) > 28 && y < -71;
+      const key =
+        drag.brush === 3
+          ? lip
+            ? 'lip'
+            : star && y < -89
+              ? 'star' + side
+              : cheek
+                ? 'brush' + side
+                : null
+          : [cheek && 'brush' + side, lip && 'lip', star && 'star' + side][drag.brush];
+      if (!key) return;
+      const last = state.make[key];
+      if (drag.brush === 3) {
+        if (!last) return;
+        delete state.make[key];
+      } else {
+        const col = colors[drag.color];
+        const n = last?.[0] === col ? last[1] : 0;
+        if (n === 1) return;
+        state.make[key] = [col, Math.min(1, n + Math.min(30, distance) / 95)];
+      }
+      drag.changed = true;
+      drawRoyal(ctx, images, state, 1);
+    }
+    canvas.addEventListener('pointerdown', (e) => {
+      if (room !== 1 || !ready || drag) return;
+      if (brush === null || (brush !== 3 && color === null)) {
+        speak(brush === null ? guides[1] : '색을 먼저 골라 봐.');
+        return;
+      }
+      canvas.setPointerCapture?.(e.pointerId);
+      const icon = document.createElement('div');
+      icon.className = 'rubTool';
+      icon.innerHTML = tool(4 + brush);
+      effects.append(icon);
+      const r = canvas.getBoundingClientRect();
+      drag = {
+        icon,
+        id: e.pointerId,
+        brush,
+        color,
+        x: (800 * (e.clientX - r.left)) / r.width,
+        y: (800 * (e.clientY - r.top)) / r.height,
+      };
+      rub(e);
+    });
+    canvas.addEventListener('pointermove', rub);
+    for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      canvas.addEventListener(event, (e) => {
+        if (drag && drag.id === e.pointerId) finish();
+      });
+    function controls() {
+      nav.replaceChildren();
+      panel.replaceChildren();
+      footer.replaceChildren();
+      names.forEach((name, i) =>
+        button(
+          nav,
+          name,
+          tool([0, 12, 13, 14][i]) + '<small>' + name + '</small>',
+          () => {
+            if (room === i) speak(guides[i]);
+            else go(i);
+          },
+          room === i,
+        ),
+      );
+      function grid(n = 4) {
+        const el = document.createElement('div');
+        el.className = 'royalGrid';
+        el.style.gridTemplateColumns = 'repeat(' + n + ', minmax(0,1fr))';
+        panel.append(el);
+        return el;
+      }
+      const rows = (labels, fn) => labels.forEach(fn);
+      if (room === 0) {
+        const looks = grid(3);
+        const hair = (i) =>
+          change('hair', i, hairNames[i] + '! 정말 잘 어울려!', [0, 2, 3, 1, 0][i], i === 1 ? 24 : 72, 29);
+
+        [0, 1, 2, 3, 4].forEach((i) => {
+          const name = hairNames[i];
+          const b = button(looks, name, '', () => hair(i), state.hair === i);
+          if (ready) {
+            const preview = document.createElement('canvas');
+            preview.width = preview.height = 170;
+            const g = preview.getContext('2d');
+            g.translate(-24, 0);
+            g.scale(1.3, 1.3);
+            drawRoyal(g, images, { ...state, hair: i, pin: null }, 0);
+            b.append(preview);
+          }
+        });
+        const palette = grid();
+        rows(['밤색', '검정', '금빛', '분홍', '보라', '파랑', '민트', '밀크티'], (name, i) =>
+          button(
+            palette,
+            name,
+            swatch(tones[i]),
+            () => change('tone', i, name + ' 머리!', 0, 65, 27),
+            i === state.tone,
+          ),
+        );
+      } else if (room === 1) {
+        const cosmetics = grid(2);
+        rows(['볼 브러시', '립스틱', '별 반짝이', '지우개'], (name, i) =>
+          button(
+            cosmetics,
+            name,
+            tool(i + 4),
+            () => {
+              brush = i;
+              color = null;
+              controls();
+              speak(name + (i === 3 ? '! 지울 곳을 문질러 줘.' : '! 이제 색을 골라 봐.'));
+            },
+            brush === i,
+          ),
+        );
+        const palette = grid(2);
+        rows(['딸기', '복숭아', '분홍', '포도'], (name, i) =>
+          button(
+            palette,
+            name,
+            swatch(colors[i]),
+            () => {
+              if (brush === null || brush === 3) {
+                speak('먼저 붓이나 립스틱을 골라 봐.');
+                return;
+              }
+              color = i;
+              controls();
+              speak(name + ' 색! ' + ['볼을', '입술을', '눈 옆을'][brush] + ' 살살 문질러 봐.');
+            },
+            color === i,
+          ),
+        );
+      } else if (room === 2) {
+        const tabs = grid(5);
+        tabs.className += ' closetTabs';
+        const keys = ['dress', 'top', 'skirt', 'shoe', 'pin'];
+        rows(['드레스', '윗옷', '치마', '신발', '머리 장식'], (name, i) =>
+          button(
+            tabs,
+            name,
+            i === 4 ? tool(9) : sprite(keys[i] + state[keys[i]]),
+            () => {
+              category = i;
+              controls();
+              speak(name + ' 골라 볼까?');
+            },
+            category === i,
+          ),
+        );
+        const choices = grid(2);
+        const key = keys[category];
+        rows(
+          [
+            dresses,
+            ['장미 블라우스', '바다 세일러', '민트 리본'],
+            ['보라 튜튜', '남색 주름치마', '분홍 꽃치마'],
+            ['장미 구두', '유리 구두', '레이스 부츠'],
+            pins,
+          ][category],
+          (label, i) => {
+            const value = category === 4 ? 8 + i : i;
+            button(
+              choices,
+              label,
+              category === 4 ? tool(value) : sprite(key + i),
+              () => {
+                if (category === 0) state.mode = 'gown';
+                else if (category < 3) state.mode = 'mix';
+                const remove = category === 4 && state.pin === value;
+                change(
+                  key,
+                  remove ? null : value,
+                  remove ? '장식을 뺐어!' : label + '!',
+                  null,
+                  50,
+                  [64, 39, 58, 89, 14][category],
+                );
+              },
+              state[key] === value && (category >= 3 || (category === 0) === (state.mode === 'gown')),
+            );
+          },
+        );
+      } else {
+        const progress = grid(3);
+        for (let i = 0; i < 3; i++) {
+          const s = document.createElement('div');
+          s.innerHTML = littleStar;
+          s.style.opacity = i < tally ? 1 : 0.28;
+          progress.append(s);
+        }
+        const fun = grid(2);
+        button(fun, '별 다시 찾기', littleStar, () => go(3));
+        button(fun, '마법 가루', tool(3), () => {
+          burst(25, 35);
+          burst(75, 65);
+          celebrate('반짝반짝! 마법 가루야!');
+        });
+        button(fun, '사진 찍기', tool(15), () => screen.querySelector('.camera').click());
+        button(fun, '옷 바꾸기', tool(13), () => go(2));
+      }
+      button(footer, '인형 미용실 열기', '<span>🎨</span> 인형 미용실', () => {
+        location.hash = 'doll';
+      });
+      button(footer, room === 3 ? '다시 꾸미기' : '다음 방', tool([12, 13, 14, 0][room]) + ' ➜', () =>
+        go((room + 1) % 4),
+      );
+    }
+    next.addEventListener(
+      'click',
+      (ev) => {
+        ev.stopImmediatePropagation();
+        go((room + 1) % 4);
+      },
+      true,
+    );
+    canvas.addEventListener('click', (ev) => {
+      if (room === 1) return;
+      const bounds = canvas.getBoundingClientRect();
+      burst(
+        (100 * (ev.clientX - bounds.left)) / bounds.width,
+        (100 * (ev.clientY - bounds.top)) / bounds.height,
+      );
+      speak(room === 3 && tally < 3 ? guides[3] : CALL + '! 나랑 놀아 줘서 고마워!');
+    });
+    go(0, false);
+    stage.dataset.loading = 'yes';
+    Promise.all(
+      royalFiles.map(
+        (key) =>
+          new Promise((resolve, reject) => {
+            const img = new Image();
+            img.onload = () => {
+              images[key] = img;
+              resolve();
+            };
+            img.onerror = reject;
+            img.src = asset(key);
+          }),
+      ),
+    )
+      .then(() => {
+        ready = true;
+        delete stage.dataset.loading;
+        controls();
+        render();
+      })
+      .catch(() => {
+        stage.dataset.loading = 'error';
+        speak('그림을 불러오지 못했어. 다시 열어 줘.');
+      });
+  },
+};

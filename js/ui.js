@@ -12,10 +12,21 @@ export function svgEl(tag, attrs = {}, parent) {
 }
 
 export const COLORS = [
-  ['빨강', '#ff5a5f'], ['주황', '#ff9f43'], ['노랑', '#ffd93d'], ['연두', '#b5e655'],
-  ['초록', '#2ecc71'], ['하늘색', '#74c0fc'], ['파랑', '#4d7cfe'], ['보라', '#a66cff'],
-  ['분홍', '#ff8fc7'], ['연분홍', '#ffd1e6'], ['갈색', '#b07d4f'], ['살구', '#ffcfa8'],
-  ['회색', '#b8b8b8'], ['하양', '#ffffff'], ['검정', '#3a3a3a'],
+  ['빨강', '#ff5a5f'],
+  ['주황', '#ff9f43'],
+  ['노랑', '#ffd93d'],
+  ['연두', '#b5e655'],
+  ['초록', '#2ecc71'],
+  ['하늘색', '#74c0fc'],
+  ['파랑', '#4d7cfe'],
+  ['보라', '#a66cff'],
+  ['분홍', '#ff8fc7'],
+  ['연분홍', '#ffd1e6'],
+  ['갈색', '#b07d4f'],
+  ['살구', '#ffcfa8'],
+  ['회색', '#b8b8b8'],
+  ['하양', '#ffffff'],
+  ['검정', '#3a3a3a'],
 ];
 
 /** 놀이 화면 틀: 위쪽 막대 + 놀이판 + 도구 */
@@ -24,13 +35,16 @@ export function buildLayout(el, { title, onHome, onDone }) {
     <header class="bar">
       <button class="icon-btn" data-act="home" aria-label="처음으로">🏠</button>
       <h2>${title}</h2>
-      <button class="done-btn" data-act="done">다 했어! ⭐</button>
+      <button class="round help" aria-label="다시 듣기">🔊</button><button class="round camera" aria-label="앨범에 저장">📷</button><button class="done-btn" data-act="done">다 했어! ⭐</button>
     </header>
     <div class="main">
       <div class="stage"></div>
       <div class="tools"></div>
     </div>`;
-  el.querySelector('[data-act=home]').addEventListener('click', () => { sfx.tap(); onHome(); });
+  el.querySelector('[data-act=home]').addEventListener('click', () => {
+    sfx.tap();
+    onHome();
+  });
   el.querySelector('[data-act=done]').addEventListener('click', () => onDone());
   return { stage: el.querySelector('.stage'), tools: el.querySelector('.tools') };
 }
@@ -46,7 +60,10 @@ export function buildTabs(tools, tabs, onChange) {
     const b = document.createElement('button');
     b.className = 'tab';
     b.innerHTML = `<span class="tab-emoji">${t.emoji}</span><span>${t.label}</span>`;
-    b.addEventListener('click', () => { sfx.tap(); select(i, true); });
+    b.addEventListener('click', () => {
+      sfx.tap();
+      select(i, true);
+    });
     tabRow.appendChild(b);
     return b;
   });
@@ -55,6 +72,8 @@ export function buildTabs(tools, tabs, onChange) {
     panel.innerHTML = '';
     panel.scrollTop = 0;
     tabs[i].render(panel);
+    const stage = tools.closest('.screen')?.querySelector('.stage');
+    if (stage) stage.dataset.guide = tabs[i].say;
     if (say && tabs[i].say) speak(tabs[i].say);
     onChange?.(i);
   }
@@ -121,12 +140,14 @@ export function celebrate(message) {
     box.appendChild(s);
     setTimeout(() => s.remove(), 4200);
   }
-  const praise = message || pick([
-    `우와! ${NAME_I} 최고!`,
-    `정말 예쁘다! ${CALL} 멋져!`,
-    `${CALL}, 너무 잘했어!`,
-    `와아! 반짝반짝 예뻐요!`,
-  ]);
+  const praise =
+    message ||
+    pick([
+      `우와! ${NAME_I} 최고!`,
+      `정말 예쁘다! ${CALL} 멋져!`,
+      `${CALL}, 너무 잘했어!`,
+      `와아! 반짝반짝 예뻐요!`,
+    ]);
   const c = document.createElement('div');
   c.className = 'cheer';
   c.textContent = praise.replace(/!.*$/, '!');

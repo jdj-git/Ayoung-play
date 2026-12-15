@@ -7,7 +7,8 @@ import { CALL } from '../config.js';
 const S = 'stroke="#4a3b47" stroke-width="5" stroke-linejoin="round"';
 const PICTURES = {
   puppy: {
-    label: '강아지', emoji: '🐶',
+    label: '강아지',
+    emoji: '🐶',
     svg: `
       <circle class="f" cx="70" cy="340" r="32" fill="#fff" ${S}/>
       <path d="M45 330 Q70 345 95 330" fill="none" ${S}/>
@@ -31,7 +32,8 @@ const PICTURES = {
       <circle cx="232" cy="140" r="10" fill="#4a3b47"/><circle cx="235" cy="137" r="3.5" fill="#fff"/>`,
   },
   icecream: {
-    label: '아이스크림', emoji: '🍦',
+    label: '아이스크림',
+    emoji: '🍦',
     svg: `
       <path class="f" d="M140 220 L200 385 L260 220 Z" fill="#fff" ${S}/>
       <path d="M155 250 L235 250 M165 280 L227 280 M176 310 L218 310 M170 225 L215 345 M230 225 L185 345" fill="none" stroke="#4a3b47" stroke-width="3"/>
@@ -48,81 +50,313 @@ const PICTURES = {
   },
 };
 
+import { art, icon, outline, g } from '../art.js';
+import { read, write, point, pop } from '../play.js';
+import { svgEl } from '../ui.js';
+
+const pages = { blank: { label: '빈 종이', svg: '' } };
+for (const [key, [label, body]] of Object.entries(art)) {
+  const lines = body.replace(/fill="[^"]*" class="paint"/g, 'fill="white" class="f"');
+  pages[key] = { label, svg: `<g ${outline}>${g(200, 210, 1.62, lines)}</g>` };
+}
+pages.dog = PICTURES.puppy;
+pages.cone = PICTURES.icecream;
+const colors = [
+  ...COLORS,
+  ['민트', '#63e7cd'],
+  ['라벤더', '#d7baff'],
+  ['진분홍', '#f3388a'],
+  ['청록', '#149b99'],
+  ['레몬', '#fff899'],
+  ['밤색', '#734532'],
+];
 export default {
   id: 'coloring',
-  title: '색칠하기 🖍️',
-  intro: '색을 고르고, 그림을 콕 눌러서 칠해 보자!',
+  title: '그림 놀이',
+  intro: '그림을 골라 봐! 색을 콕 찍거나 연필로 그려 봐.',
   mount({ stage, tools }) {
-    let color = '#ff8fc7';
-    let picture = 'puppy';
-    const history = [];
-
+    let page = read('last-page', 'bunny'),
+      color = '#ff8fc7',
+      mode = 'fill',
+      width = 9,
+      stamp = 'heart',
+      state,
+      svg,
+      layer,
+      areas,
+      drag;
+    if (!pages[page]) page = 'bunny';
+    if (page === 'blank') mode = 'pen';
+    const book = {},
+      history = {};
+    function persist() {
+      write('paint-' + page, state);
+    }
+    function undoPoint() {
+      const stack = (history[page] ??= []);
+      stack.push(JSON.stringify(state));
+      if (stack.length > 30) stack.shift();
+    }
+    let maskId = 0;
+    function stroke(o) {
+      // Erase earlier pencil and stamp layers without covering the printed picture.
+      if (o.erase) {
+        let group = layer.lastElementChild;
+        let mask;
+        if (group?.hasAttribute('mask')) {
+          mask = svg.querySelector('#' + group.getAttribute('mask').slice(5, -1));
+        } else {
+          const id = 'pencil-mask-' + ++maskId;
+          mask = svgEl(
+            'mask',
+            { id, x: 0, y: 0, width: 400, height: 420, maskUnits: 'userSpaceOnUse' },
+            svg.querySelector('defs'),
+          );
+          svgEl('rect', { x: 0, y: 0, width: 400, height: 420, fill: 'white' }, mask);
+          group = svgEl('g', { mask: 'url(#' + id + ')' });
+          while (layer.firstChild) group.appendChild(layer.firstChild);
+          layer.appendChild(group);
+        }
+        return svgEl(
+          'path',
+          {
+            d: o.d,
+            stroke: 'black',
+            'stroke-width': o.width,
+            fill: 'none',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round',
+          },
+          mask,
+        );
+      }
+      if (o.stamp) {
+        let el = svgEl('g', { transform: `translate(${o.x} ${o.y}) scale(${o.size})` }, layer);
+        el.innerHTML = `<g ${outline}>${art[o.stamp][1]}</g>`;
+        return el;
+      }
+      return svgEl(
+        'path',
+        {
+          d: o.d,
+          fill: 'none',
+          stroke: o.color,
+          'stroke-width': o.width,
+          'stroke-linecap': 'round',
+          'stroke-linejoin': 'round',
+        },
+        layer,
+      );
+    }
     function draw() {
-      stage.innerHTML = `<svg viewBox="0 0 400 420" preserveAspectRatio="xMidYMid meet">${PICTURES[picture].svg}</svg>`;
-      // 기울어진 부분(강아지 귀·꼬리)은 회전을 바깥 묶음으로 옮겨요.
-      // 그대로 두면 칠할 때 '톡' 효과(CSS transform)가 회전을 덮어써서 다른 곳으로 움직여요.
-      stage.querySelectorAll('.f[transform]').forEach((el) => {
-        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-        g.setAttribute('transform', el.getAttribute('transform'));
-        el.removeAttribute('transform');
-        el.replaceWith(g);
-        g.appendChild(el);
+      state = book[page] ??= read('paint-' + page, { fills: {}, lines: [] });
+      stage.innerHTML = `<svg viewBox="0 0 400 420"><defs><linearGradient id="magicPen" gradientUnits="userSpaceOnUse" x1="0" x2="115" y1="0" y2="72" spreadMethod="reflect">${['#ff5688', '#ff993d', '#ffdc34', '#50d696', '#52baf9', '#9760e5'].map((v, i) => `<stop offset="${i / 5}" stop-color="${v}"/>`).join('')}</linearGradient></defs>${pages[page].svg}<g class="lines" pointer-events="none"></g></svg>`;
+      svg = stage.querySelector('svg');
+      layer = svg.querySelector('.lines');
+      areas = [...svg.querySelectorAll('.f')];
+      areas.forEach((a, i) => {
+        if (state.fills[i]) a.setAttribute('fill', state.fills[i]);
       });
-      history.length = 0;
+      state.lines.forEach(stroke);
     }
     draw();
-
-    stage.addEventListener('pointerdown', (e) => {
-      const t = e.target.closest('.f');
-      if (!t) return;
-      history.push([t, t.getAttribute('fill')]);
-      t.setAttribute('fill', color);
-      t.classList.remove('pop');
-      void t.getBBox();
-      t.classList.add('pop');
-      sfx.pop();
+    stage.addEventListener('pointerdown', (ev) => {
+      if (drag || !ev.isPrimary || ev.target.closest('button')) return;
+      let { x, y } = point(svg, ev);
+      if (x < 0 || x > 400 || y < 0 || y > 420) return;
+      if (mode === 'erase' && !state.lines.length) {
+        const a = ev.target.closest('.f');
+        if (a) {
+          undoPoint();
+          delete state.fills[areas.indexOf(a)];
+          a.setAttribute('fill', 'white');
+          sfx.swish();
+          persist();
+        }
+        return;
+      }
+      if (mode === 'fill') {
+        let a = ev.target.closest('.f');
+        if (!a) {
+          speak('그림 안쪽을 콕 눌러 봐.');
+          return;
+        }
+        undoPoint();
+        state.fills[areas.indexOf(a)] = color;
+        a.setAttribute('fill', color);
+        a.animate?.([{ opacity: 0.25 }, { opacity: 1 }], { duration: 360 });
+        sfx.pop();
+        persist();
+        return;
+      }
+      undoPoint();
+      if (mode === 'stamp') {
+        const o = { x, y, size: 0.16 + width / 90, stamp };
+        state.lines.push(o);
+        pop(stroke(o).firstElementChild);
+        sfx.sparkle();
+        persist();
+        return;
+      }
+      let o = {
+        erase: mode === 'erase',
+        color,
+        width: mode === 'erase' ? width + 12 : width,
+        d: `M${x} ${y}l.1 0`,
+      };
+      state.lines.push(o);
+      drag = { id: ev.pointerId, o, el: stroke(o), x, y };
+      stage.setPointerCapture(ev.pointerId);
     });
-
-    buildTabs(tools, [
+    stage.addEventListener('pointermove', (ev) => {
+      if (drag?.id !== ev.pointerId) return;
+      const { x, y } = point(svg, ev);
+      if (Math.hypot(x - drag.x, y - drag.y) < 1.4) return;
+      drag.o.d += ' L' + x + ' ' + y;
+      drag.el.setAttribute('d', drag.o.d);
+      drag.x = x;
+      drag.y = y;
+    });
+    function finish(ev) {
+      if (drag?.id === ev.pointerId) {
+        drag = null;
+        persist();
+      }
+    }
+    for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
+      stage.addEventListener(name, finish);
+    const row = document.createElement('div');
+    row.className = 'paint-actions';
+    row.innerHTML = '<button aria-label="되돌리기">↶</button><button aria-label="다 지우기">🗑️</button>';
+    stage.appendChild(row);
+    function refresh() {
+      draw();
+      stage.appendChild(row);
+      persist();
+      sfx.swish();
+    }
+    row.children[0].onclick = () => {
+      let prior = history[page]?.pop();
+      if (!prior) {
+        speak('처음 그림이야!');
+        return;
+      }
+      book[page] = JSON.parse(prior);
+      refresh();
+      speak('한 번 되돌렸어!');
+    };
+    row.children[1].onclick = () => {
+      undoPoint();
+      book[page] = { fills: {}, lines: [] };
+      refresh();
+      speak('깨끗해졌어. 화살표를 누르면 돌아와!');
+    };
+    const mini = (key) => ({ key, label: art[key][0], html: icon(key) });
+    function choose(panel) {
+      optionGrid(
+        panel,
+        Object.keys(pages).map((key) =>
+          art[key]
+            ? mini(key)
+            : { key, emoji: key === 'blank' ? '📄' : pages[key].emoji, label: pages[key].label },
+        ),
+        page,
+        (it) => {
+          page = it.key;
+          write('last-page', page);
+          refresh();
+          pop(svg);
+          tabs.select(page === 'blank' ? 2 : 1, false);
+          speak(it.label + (page === 'blank' ? '에 쓱쓱 그려 봐!' : '! 색을 고르고 콕 눌러 봐!'));
+        },
+      );
+    }
+    function palette(panel) {
+      const grid = swatchGrid(panel, colors, color, (c, n) => {
+        color = c;
+        magic.classList.remove('on');
+        sfx.tap();
+        speak(n);
+      });
+      const magic = document.createElement('button');
+      magic.className = 'swatch' + (color === 'url(#magicPen)' ? ' on' : '');
+      magic.style.background = 'linear-gradient(135deg,#ff658f,#ffd638,#65df95,#62acff,#c680f9)';
+      magic.setAttribute('aria-label', '무지개');
+      magic.onclick = () => {
+        grid.querySelectorAll('.on').forEach((x) => x.classList.remove('on'));
+        magic.classList.add('on');
+        color = 'url(#magicPen)';
+        sfx.sparkle();
+        speak('무지개 색!');
+      };
+      grid.insertBefore(magic, grid.firstChild);
+    }
+    function sizes(panel) {
+      optionGrid(
+        panel,
+        [4, 9, 18, 30].map((v, i) => ({
+          key: v,
+          label: ['가는 선', '보통 선', '굵은 선', '왕 굵은 선'][i],
+          html: `<i style="width:${v}px;height:${v}px;background:#654763;border-radius:50%"></i>`,
+        })),
+        width,
+        (it) => {
+          width = it.key;
+          speak(it.label);
+        },
+      );
+    }
+    let tabs = buildTabs(tools, [
       {
-        emoji: '🎨', label: '색깔', say: '무슨 색으로 칠할까?',
+        emoji: '🖼️',
+        label: '그림',
+        say: '어떤 그림이 좋아? 흰 종이는 마음대로 그릴 수 있어.',
+        render: choose,
+      },
+      {
+        emoji: '🪣',
+        label: '색칠',
+        say: '색을 고르고 그림 안을 콕!',
         render(panel) {
-          swatchGrid(panel, COLORS, color, (hex, name) => {
-            color = hex;
-            sfx.tap();
-            speak(name);
-          });
-          const row = document.createElement('div');
-          row.className = 'tool-row';
-          row.style.marginTop = '14px';
-          row.innerHTML = `<button class="small-btn" data-a="undo">↩️ 되돌리기</button><button class="small-btn" data-a="clear">🧽 다 지우기</button>`;
-          row.querySelector('[data-a=undo]').onclick = () => {
-            const last = history.pop();
-            if (last) { last[0].setAttribute('fill', last[1]); sfx.swish(); }
-          };
-          row.querySelector('[data-a=clear]').onclick = () => {
-            stage.querySelectorAll('.f').forEach((f) => f.setAttribute('fill', '#fff'));
-            history.length = 0;
-            sfx.swish();
-            speak('깨끗해졌어! 다시 칠해 보자.');
-          };
-          panel.appendChild(row);
+          if (page === 'blank') {
+            mode = 'pen';
+            panel.innerHTML = '<button class="small-btn">🖼️ 그림 고르기</button>';
+            panel.firstChild.onclick = () => tabs.select(0, true);
+            queueMicrotask(() => speak('빈 종이야. 그림을 고르거나 쓱쓱 그려 봐.'));
+          } else mode = 'fill';
+          palette(panel);
         },
       },
       {
-        emoji: '🖼️', label: '그림', say: '어떤 그림을 칠할까?',
+        emoji: '🖍️',
+        label: '그리기',
+        say: '손가락으로 쓱쓱 그려 봐!',
         render(panel) {
-          optionGrid(
-            panel,
-            Object.entries(PICTURES).map(([key, p]) => ({ key, label: p.label, emoji: p.emoji })),
-            picture,
-            (it) => {
-              picture = it.key;
-              draw();
-              sfx.pop();
-              speak(`${it.label}! ${CALL}, 예쁘게 칠해 줘.`);
-            },
-          );
+          mode = 'pen';
+          sizes(panel);
+          palette(panel);
+        },
+      },
+      {
+        emoji: '🌸',
+        label: '도장',
+        say: '도장을 고르고 종이를 콕!',
+        render(panel) {
+          mode = 'stamp';
+          sizes(panel);
+          optionGrid(panel, Object.keys(art).map(mini), stamp, (it) => {
+            stamp = it.key;
+            speak(it.label + ' 도장');
+          });
+        },
+      },
+      {
+        emoji: '🧽',
+        label: '지우개',
+        say: '지우고 싶은 곳을 문질러 봐!',
+        render(panel) {
+          mode = 'erase';
+          sizes(panel);
         },
       },
     ]);

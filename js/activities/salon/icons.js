@@ -41,6 +41,8 @@ export const ICONS = {
     <rect x="6" y="14" width="52" height="38" rx="10" fill="#fff4f8" ${L}/>
     <circle cx="20" cy="33" r="9" fill="${c}"/><circle cx="44" cy="33" r="9" fill="#ffd1e6"/>
     <path d="M44 24 l2 5 5 1 -4 3 1 5 -4 -3 -4 3 1 -5 -4 -3 5 -1 z" fill="#fff"/></svg>`,
-  sticker: () => `<svg viewBox="0 0 64 64"><text x="32" y="44" font-size="36" text-anchor="middle">💖</text></svg>`,
-  wipe: () => `<svg viewBox="0 0 64 64"><text x="32" y="44" font-size="36" text-anchor="middle">🧽</text></svg>`,
+  sticker: () =>
+    `<svg viewBox="0 0 64 64"><text x="32" y="44" font-size="36" text-anchor="middle">💖</text></svg>`,
+  wipe: () =>
+    `<svg viewBox="0 0 64 64"><text x="32" y="44" font-size="36" text-anchor="middle">🧽</text></svg>`,
 };
