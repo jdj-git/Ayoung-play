@@ -615,14 +615,21 @@ export function drawRoyal(c, images, s, room, pose = {}) {
     c.rotate(tilt);
     c.translate(0, -18);
   }
-  c.save();
-  positionHead();
   if (s.wing != null) {
+    // Align the joint between the two wings with the upper back. The joint
+    // sits at a different height in each sprite, independent of head tilt.
+    const joint = [0.5, 0.52, 0.56, 0.39, 0.46, 0.37, 0.5, 0.5][s.wing];
     c.save();
-    c.rotate(lag);
-    c.drawImage(garment(c, images, s, 'wing'), -597, -94, 1194, 710);
+    c.translate(400, chin);
+    c.scale(zoom, zoom);
+    c.rotate(pose.lean || 0);
+    c.translate(0, 53);
+    c.rotate(lag * 0.35);
+    c.drawImage(garment(c, images, s, 'wing'), -298.5, -355 * joint, 597, 355);
     c.restore();
   }
+  c.save();
+  positionHead();
   if (s.mode === 'mix' || s.dress >= 4) {
     c.save();
     c.scale(2, 2);

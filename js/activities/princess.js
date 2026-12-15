@@ -10,9 +10,9 @@ import { drawRoyal, tones, layout, asset, royalFiles } from './royal-art.js';
 
 const names = ['미용실', '화장대', '드레스룸', '무도회'];
 const guides = [
-  CALL + ' 안녕! 마음에 드는 머리를 골라 봐.',
+  CALL + ' 안녕! 위로 쓱 밀어서 머리 모양을 골라 봐.',
   '붓이나 립스틱을 고르고, 색을 골라서 살살 문질러 봐!',
-  '입고 싶은 옷을 콕 눌러 봐. 아래 동그라미를 누르면 색이 바뀌어!',
+  '옷을 위로 쓱 밀어 봐. 마음에 드는 옷을 누르고 아래에서 색을 골라 봐!',
   '무도회에 왔어! 빛나는 별 세 개를 찾아서 콕 눌러 줘.',
 ];
 const hairNames = [
@@ -109,9 +109,55 @@ export default {
     dockNav();
     wide.addEventListener?.('change', dockNav);
     const historyByRoom = [[], [], []];
-    const pages = { hair: Math.floor(state.hair / 6) };
-    for (const [key] of wardrobe)
-      pages[key] = Math.floor((key === 'pin' ? (state.pin ?? 8) - 8 : (state[key] ?? 0)) / 4);
+    // Retain the independently scrolled rail and each collection across re-renders.
+    const offsets = new Map();
+    const lists = new Map();
+    let previews;
+    const pending = new WeakMap();
+    function scrollList(el, id) {
+      if (ready) lists.set(id, el);
+      el.className += ' scrollList';
+      let start;
+      const moved = (e) => {
+        if (
+          start &&
+          (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 9 || Math.abs(el.scrollTop - start.top) > 4)
+        )
+          start.block = true;
+      };
+      el.addEventListener(
+        'pointerdown',
+        (e) => {
+          start = { x: e.clientX, y: e.clientY, top: el.scrollTop };
+        },
+        { passive: true },
+      );
+      el.addEventListener('pointermove', moved, { passive: true });
+      el.addEventListener('pointerup', moved, { passive: true });
+      el.addEventListener('pointercancel', () => {
+        if (start) start.block = true;
+      });
+      el.addEventListener(
+        'click',
+        (e) => {
+          if (e.detail !== 0 && start?.block) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
+          start = null;
+        },
+        true,
+      );
+    }
+    function previewWhenVisible(button, paint) {
+      if (!ready) return;
+      if (!previews) {
+        paint();
+        return;
+      }
+      pending.set(button, paint);
+      previews.observe(button);
+    }
     function remember() {
       const stack = historyByRoom[room];
       if (!stack) return;
@@ -128,17 +174,14 @@ export default {
         ['dress', 'top', 'skirt', 'pin', 'ear', 'neck', 'bag', 'wing', 'shoe', 'mode', 'dyes'],
       ][room];
       for (const key of keys) state[key] = saved[key];
-      if (room === 0) pages.hair = Math.floor(state.hair / 6);
+
       if (room === 2) {
         if (state.mode === 'gown' && [1, 2].includes(category)) category = 0;
         if (state.mode === 'mix' && category === 0) category = 1;
-        const key = wardrobe[category][0];
-        const index = key === 'pin' ? (state.pin ?? 8) - 8 : state[key];
-        pages[key] = Math.floor(index / 4);
       }
       effects.replaceChildren();
       render();
-      controls();
+      controls(true);
       idleSoon();
       speak('한 번 뒤로 돌아왔어!');
     }
@@ -437,7 +480,25 @@ export default {
       canvas.addEventListener(event, (e) => {
         if (drag && drag.id === e.pointerId) finish();
       });
-    function controls() {
+    function controls(reveal = false) {
+      for (const [id, el] of lists) offsets.set(id, el.scrollTop);
+      lists.clear();
+      previews?.disconnect();
+      previews =
+        ready && typeof IntersectionObserver !== 'undefined' && (room === 0 || room === 2)
+          ? new IntersectionObserver(
+              (entries, observer) => {
+                if (observer !== previews) return;
+                for (const entry of entries)
+                  if (entry.isIntersecting) {
+                    observer.unobserve(entry.target);
+                    pending.get(entry.target)?.();
+                    pending.delete(entry.target);
+                  }
+              },
+              { root: panel, rootMargin: '60px' },
+            )
+          : null;
       panel.dataset.room = String(room);
       nav.replaceChildren();
       panel.replaceChildren();
@@ -461,37 +522,6 @@ export default {
         panel.append(el);
         return el;
       }
-      // Cap each page at two rows even when the wardrobe grows.
-      function pageItems(labels, id, size, gridEl, draw) {
-        const total = Math.ceil(labels.length / size);
-        const page = Math.min(pages[id] || 0, total - 1);
-        labels.slice(page * size, (page + 1) * size).forEach((label, i) => draw(label, page * size + i));
-        if (total <= 1) return;
-        const turn = (delta) => {
-          pages[id] = (page + delta + total) % total;
-          controls();
-          sfx.pop();
-          speak(pages[id] + 1 + '번째야!');
-        };
-        const pager = grid(3);
-        pager.className += ' bookPages';
-        button(pager, '앞으로', '‹', () => turn(-1));
-        const dots = document.createElement('div');
-        dots.textContent = page + 1 + ' / ' + total;
-        pager.append(dots);
-        button(pager, '더 보기', '›', () => turn(1));
-        let start;
-        gridEl.addEventListener('pointerdown', (e) => {
-          start = e.clientX;
-        });
-        gridEl.addEventListener('pointerup', (e) => {
-          if (start != null && Math.abs(start - e.clientX) > 50) turn(start > e.clientX ? 1 : -1);
-          start = null;
-        });
-        gridEl.addEventListener('pointercancel', () => {
-          start = null;
-        });
-      }
       const rows = (labels, fn) => labels.forEach(fn);
       if (room === 0) {
         const looks = grid(3);
@@ -506,9 +536,10 @@ export default {
             29,
           );
 
-        pageItems(hairNames, 'hair', 6, looks, (name, i) => {
+        scrollList(looks, 'hair');
+        hairNames.forEach((name, i) => {
           const b = button(looks, name, '', () => hair(i), state.hair === i);
-          if (ready) {
+          previewWhenVisible(b, () => {
             const preview = document.createElement('canvas');
             preview.width = preview.height = 170;
             const g = preview.getContext('2d');
@@ -521,7 +552,7 @@ export default {
               0,
             );
             b.append(preview);
-          }
+          });
         });
         const palette = grid(5);
         palette.className += ' colourTray hairColours';
@@ -581,7 +612,8 @@ export default {
           ),
         );
       } else if (room === 2) {
-        const tabs = grid(5);
+        const tabs = grid(1);
+        scrollList(tabs, 'rail');
         tabs.className += ' closetTabs';
         wardrobe.forEach(([key, name], i) => {
           const icon = key === 'pin' ? tool(9) : sprite(key + (key === 'top' ? 1 : 0));
@@ -612,11 +644,12 @@ export default {
         });
         clear.className += ' clearAccessories';
         const [key, name, items] = wardrobe[category];
-        const choices = grid(2);
+        const choices = grid(3);
         choices.className += ' pickGrid';
         const active = category >= 3 || (category === 0) === (state.mode === 'gown');
         const partY = [64, 39, 58, 89, 14, 23, 31, 54, 37][category];
-        pageItems(items, key, 4, choices, (label, i) => {
+        scrollList(choices, key);
+        items.forEach((label, i) => {
           const value = key === 'pin' ? 8 + i : i;
           const b = button(
             choices,
@@ -628,7 +661,7 @@ export default {
             },
             active && state[key] === value,
           );
-          if (ready) {
+          previewWhenVisible(b, () => {
             const img = garment(ctx, images, state, key, value);
             const tile = document.createElement('canvas');
             const scale = 320 / Math.max(img.width, img.height);
@@ -636,7 +669,7 @@ export default {
             tile.height = Math.round(img.height * scale);
             tile.getContext('2d').drawImage(img, 0, 0, tile.width, tile.height);
             b.append(tile);
-          }
+          });
         });
         const palette = grid(dyes.length);
         palette.className += ' colourTray outfitColours';
@@ -696,6 +729,19 @@ export default {
       button(footer, room === 3 ? '다시 꾸미기' : '다음 방', tool([12, 13, 14, 0][room]) + ' ➜', () =>
         go((room + 1) % 4),
       );
+      // Wait until the palette and footer have taken their space before restoring.
+      for (const [id, el] of lists) {
+        el.scrollTop = offsets.get(id) ?? 0;
+        if (reveal || !offsets.has(id)) {
+          const picked = el.querySelector('.chosen');
+          if (picked && el.clientHeight) {
+            const box = el.getBoundingClientRect(),
+              rect = picked.getBoundingClientRect();
+            if (rect.top < box.top || rect.bottom > box.bottom)
+              el.scrollTop += rect.top - box.top - (box.height - rect.height) / 2;
+          }
+        }
+      }
     }
     next.addEventListener(
       'click',
