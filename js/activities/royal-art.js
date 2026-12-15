@@ -1,4 +1,4 @@
-import { garment } from './wardrobe.js';
+import { garment, rainbowAt, wardrobe, pieceId } from './wardrobe.js';
 import { eyelids } from './royal-motion.js';
 // The same drawing routine drives the game, camera and contact-sheet checks.
 // All anchors are in each sprite's original pixel coordinates.
@@ -10,6 +10,10 @@ const collars = [
 ];
 export const royalFiles = [
   'cover0',
+  ...wardrobe
+    .flatMap(([key, , items]) => items.map((_, i) => pieceId(key, key === 'pin' ? i + 8 : i)))
+    .filter((id) => !id.startsWith('tool') && !/^(dress[0-3]|(shoe|top|skirt)[0-2])$/.test(id)),
+  ...Array.from({ length: 15 }, (_, i) => 'wig' + (i + 5)),
 
   'face',
   'wig4',
@@ -25,8 +29,8 @@ export function asset(key) {
   return globalThis.royalPacked?.[key] || 'royal/' + key + '.webp';
 }
 export function layout(room) {
-  const k = [1.15, 1.76, 0.475, 0.475][room];
-  return { k, chin: [400, 647, 199, 199][room], zoom: k / 0.5 };
+  const k = [0.98, 1.76, 0.475, 0.475][room];
+  return { k, chin: [417, 647, 199, 199][room], zoom: k / 0.5 };
 }
 function oval(c, x, y, w, h, color) {
   c.beginPath();
@@ -59,7 +63,17 @@ export function sparkle(c, x, y, r, col = '#fff1a0') {
   c.fill();
   c.restore();
 }
-export const tones = ['#a34a30', '#45293e', '#d88834', '#e24c8a', '#8353cc', '#417bcb', '#3ca69b', '#b87962'];
+export const tones = [
+  '#a34a30',
+  '#45293e',
+  '#d88834',
+  '#e24c8a',
+  '#8353cc',
+  '#417bcb',
+  '#3ca69b',
+  '#b87962',
+  'rainbow',
+];
 const cache = new WeakMap();
 function hairLayer(c, img, tone, index) {
   if (tone === 0 && index === 5) return img;
@@ -73,15 +87,19 @@ function hairLayer(c, img, tone, index) {
   g.drawImage(img, 0, 0);
   const pixels = g.getImageData(0, 0, img.width, img.height),
     a = pixels.data;
-  const rgb = tones[tone]
-    .slice(1)
-    .match(/../g)
-    .map((v) => parseInt(v, 16));
+  const solid =
+    tone === 8
+      ? null
+      : tones[tone]
+          .slice(1)
+          .match(/../g)
+          .map((v) => parseInt(v, 16));
   for (let i = 0; i < a.length; i += 4) {
     if (!a[i + 3]) continue;
+    const rgb = solid ?? rainbowAt(((i / 4) % img.width) / img.width, i / a.length);
     const l = Math.pow(
       (a[i] * 0.32 + a[i + 1] * 0.55 + a[i + 2] * 0.13) / 255,
-      [1.38, 0.88, 1.85, 1.88, 0.88, 1.06][index],
+      [1.38, 0.88, 1.85, 1.88, 0.88, 1.06][index] ?? 0.91,
     );
     for (let j = 0; j < 3; j++)
       a[i + j] = l < 0.46 ? rgb[j] * (0.18 + 1.78 * l) : rgb[j] + ((255 - rgb[j]) * (l - 0.46)) / 0.54;
@@ -97,6 +115,24 @@ function portrait(c, layer) {
 
 // Register each complete hairstyle against the same eye line.
 const fits = [null, [306, 326, 0.6], [258, 391, 0.59], [350, 350, 0.59], [323, 224, 0.865]];
+// Hair atlas anchors measured at the centre of each face opening.
+fits.push(
+  [156, 214, 1.33],
+  [159, 211, 1.47],
+  [157, 212, 1.23],
+  [155, 191, 1.49],
+  [157, 215, 1.28],
+  [157, 168, 1.54],
+  [157, 172, 1.53],
+  [158, 204, 1.39],
+  [160, 144, 1.69],
+  [159, 128, 1.74],
+  [162, 139, 1.52],
+  [160, 126, 1.76],
+  [154, 202, 1.34],
+  [158, 158, 1.47],
+  [120, 162, 1.51],
+);
 function hairSpace(c) {
   c.translate(-19, -118);
   c.rotate(-0.19);
@@ -125,15 +161,39 @@ export function head(c, images, hair, tone, lag = 0) {
   c.restore();
   c.save();
   hairSpace(c);
-  if (hair === 1) {
+  if (hair === 1 || hair >= 5) {
     const shade = c.createRadialGradient(0, 10, 45, 0, 10, 140);
-    shade.addColorStop(0, tones[tone]);
+    shade.addColorStop(0, tone === 8 ? '#a44974' : tones[tone]);
     shade.addColorStop(1, '#26121f');
-    oval(c, 0, 3, 135, 105, shade);
+    oval(c, 0, 3, hair >= 5 ? 111 : 135, hair >= 5 ? 93 : 105, shade);
   }
-  oval(c, 0, -50, 85, 85, '#f5b190');
+  // Bridge the temples behind the brow line for open fringe silhouettes.
+  const skin = c.createLinearGradient(-98, 0, 98, 0);
+  for (const [t, col] of [
+    [0, '#a8543b'],
+    [0.17, '#e69875'],
+    [0.5, '#ffbd9c'],
+    [0.84, '#e39876'],
+    [1, '#a8543b'],
+  ])
+    skin.addColorStop(t, col);
+  oval(c, 0, -21, 101, 99, skin);
   c.restore();
+  c.save();
+  hairSpace(c);
+  c.beginPath();
+  c.moveTo(-155, 160);
+  c.lineTo(-155, -12);
+  c.lineTo(-86, -12);
+  c.bezierCurveTo(-38, -126, 38, -126, 86, -12);
+  c.lineTo(155, -12);
+  c.lineTo(155, 160);
+  c.closePath();
+  c.clip();
+  c.rotate(0.19);
+  c.translate(19, 118);
   portrait(c, images.openface);
+  c.restore();
   drawStyle(c, images, hair, tone);
 }
 // The back rim of each collar sits behind the continuous portrait.
@@ -169,7 +229,7 @@ function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
     c.restore();
   }
   c.drawImage(garment(c, images, s, 'shoe'), -59, 455, 118, 88);
-  if (s.shoe !== 2)
+  if (![2, 5, 7, 8, 13].includes(s.shoe))
     for (const d of [-1, 1]) {
       c.save();
       c.scale(d, 1);
@@ -192,7 +252,22 @@ function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
   c.rotate(lean);
   if (s.mode === 'mix') {
     const top = garment(c, images, s, 'top');
-    const blouse = () => c.drawImage(top, -114, -24, 228, 303);
+    const blouse = () => {
+      if (s.top < 3) {
+        c.drawImage(top, -114, -24, 228, 303);
+        return;
+      }
+      const h = s.top === 9 ? 229 : 202;
+      for (const d of [-1, 1]) {
+        c.save();
+        c.scale(d, 1);
+        oval(c, 95, h - 4, 12, 24, '#e3b7b0');
+        oval(c, 94, h - 6, 10, 22, '#fff4f0');
+        oval(c, 84, h - 7, 4, 11, '#ffe2cf');
+        c.restore();
+      }
+      c.drawImage(top, -112, -9, 224, h);
+    };
     c.save();
     collarClip(c, 24, 0, 14);
     blouse();
@@ -201,7 +276,9 @@ function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
     c.translate(0, 160);
     c.rotate(-skirt);
     c.translate(0, -160);
-    c.drawImage(garment(c, images, s, 'skirt'), -133, 128, 266, 263);
+    const hem = garment(c, images, s, 'skirt');
+    if (s.skirt < 3) c.drawImage(hem, -133, 128, 266, 263);
+    else c.drawImage(hem, -142, 139, 284, 234);
     c.restore();
     c.save();
     c.beginPath();
@@ -211,6 +288,49 @@ function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
     blouse();
     c.restore();
   } else {
+    if (s.dress >= 4) {
+      c.save();
+      c.rotate(-skirt * 0.57);
+      collarClip(c, 24, -5, 17);
+      const gown = garment(c, images, s, 'dress');
+      c.drawImage(gown, -206, -8, 412, 474);
+      const [dx, dy] = [
+        [116, 161],
+        [114, 160],
+        [111, 159],
+        [112, 163],
+        [117, 176],
+        [108, 163],
+        [115, 154],
+        [115, 158],
+        [115, 157],
+        [114, 158],
+        [118, 158],
+        [112, 158],
+        [112, 157],
+        [114, 158],
+        [115, 158],
+        [115, 159],
+      ][s.dress - 4];
+      for (const side of [-1, 1]) {
+        c.save();
+        c.scale(side, 1);
+        c.translate(dx, dy);
+        c.rotate(-0.35);
+        const silk = c.createLinearGradient(-12, 0, 12, 0);
+        silk.addColorStop(0, '#c99692');
+        silk.addColorStop(0.48, '#fff8f1');
+        silk.addColorStop(1, '#e6bdb0');
+        oval(c, 0, 10, 11, 19, silk);
+        oval(c, -9, 9, 4, 10, '#f9dace');
+        oval(c, 0, -3, 14, 5, '#c18b59');
+        oval(c, 0, -5, 14, 4, '#fff1cf');
+        c.restore();
+      }
+      c.restore();
+      c.restore();
+      return;
+    }
     const [x, y] = collars[s.dress];
     c.save();
     c.rotate(-skirt * 0.57);
@@ -265,7 +385,7 @@ export function drawRoyal(c, images, s, room, pose = {}) {
   }
   c.save();
   // Leave clearance for tall buns and tiaras at the top of the stage.
-  const jump = hair === 2 || pin === 9 ? lift * 0.62 : lift;
+  const jump = hair >= 5 || hair === 2 || [9, 12, 13, 14, 15, 17].includes(pin) ? lift * 0.35 : lift;
   c.translate(0, bend - jump);
   function positionHead() {
     c.translate(400, chin);
@@ -276,6 +396,12 @@ export function drawRoyal(c, images, s, room, pose = {}) {
   }
   c.save();
   positionHead();
+  if (s.wing != null) {
+    c.save();
+    c.rotate(lag);
+    c.drawImage(garment(c, images, s, 'wing'), -597, -94, 1194, 710);
+    c.restore();
+  }
   head(c, images, hair, tone, lag);
   c.save();
   hairSpace(c);
@@ -287,6 +413,22 @@ export function drawRoyal(c, images, s, room, pose = {}) {
   c.scale(zoom, zoom);
   c.translate(0, s.mode === 'mix' ? 7 : 9);
   outfit(c, images, s, pose);
+  c.save();
+  c.rotate(pose.lean || 0);
+  if (s.bag != null) {
+    const mx = s.mode === 'mix' ? 97 : s.dress >= 4 ? 121 : 105;
+    const my = s.mode === 'mix' ? (s.top < 3 ? 217 : 177) : s.dress >= 4 ? 154 : 181;
+    c.save();
+    c.translate(mx, my);
+    c.rotate(-0.11 + lag);
+    c.drawImage(garment(c, images, s, 'bag'), -51, -4, 102, 99);
+    c.restore();
+  }
+  if (s.neck != null) {
+    const n = garment(c, images, s, 'neck');
+    c.drawImage(n, 0, n.height * 0.34, n.width, n.height * 0.66, -44, 13, 88, 64);
+  }
+  c.restore();
   c.restore();
   c.save();
   positionHead();
@@ -299,19 +441,32 @@ export function drawRoyal(c, images, s, room, pose = {}) {
     c.restore();
   }
   cosmetics(c, s);
+  if (s.ear != null) {
+    const e = garment(c, images, s, 'ear');
+    for (const d of [-1, 1]) c.drawImage(e, -12 + 92 * d - 11, -77 - 17 * d, 22, 33);
+  }
   if (pin != null) {
-    const [pinX, pinY] =
-      pin === 9
-        ? [-44, [-270, -252, -273, -241, -257][hair]]
-        : [
+    const band = [12, 13, 17].includes(pin),
+      crown = [9, 14, 15].includes(pin);
+    const [px, py] = band
+      ? [-42, -246]
+      : crown
+        ? [-44, [-270, -252, -273, -241, -257][hair] ?? -256]
+        : ([
             [-111, -197],
             [-119, -171],
             [-128, -198],
             [69, -163],
             [-115, -205],
-          ][hair];
-    const w = pin === 9 ? 150 : 76;
-    c.drawImage(garment(c, images, s, 'pin'), pinX - w / 2, pinY - w / 2, w, w);
+          ][hair] ?? [-117, -198]);
+    const item = garment(c, images, s, 'pin');
+    const w = band ? 249 : crown ? 150 : 76,
+      h = (w * item.height) / item.width;
+    c.save();
+    c.translate(px, py);
+    c.rotate(-0.16);
+    c.drawImage(item, -w / 2, -h / 2, w, h);
+    c.restore();
   }
   c.restore();
   if (glint) {

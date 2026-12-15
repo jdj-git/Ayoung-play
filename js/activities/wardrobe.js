@@ -7,16 +7,203 @@ export const dyes = [
   ['민트', '#35bda3'],
   ['하늘색', '#529fea'],
   ['포도 보라', '#a06add'],
+  ['무지개', 'rainbow'],
 ];
+const themes = [
+  '딸기',
+  '바다',
+  '크리스마스',
+  '보라 요정',
+  '토끼',
+  '눈꽃',
+  '한복',
+  '왕실',
+  '빨간 체크',
+  '라일락',
+  '청청',
+  '장미',
+];
+const jewels = ['하트', '별', '꽃', '나비', '리본', '초승달', '조개', '체리', '진주', '눈꽃'];
 export const wardrobe = [
-  ['dress', '드레스', ['별빛 드레스', '장미 드레스', '눈꽃 드레스', '해바라기 드레스']],
-  ['top', '윗옷', ['장미 블라우스', '바다 세일러', '민트 리본']],
-  ['skirt', '치마', ['보라 튜튜', '남색 주름치마', '분홍 꽃치마']],
-  ['shoe', '신발', ['장미 구두', '유리 구두', '레이스 부츠']],
-  ['pin', '머리 장식', ['보라 리본', '보석 왕관', '꽃핀', '나비 핀']],
+  [
+    'dress',
+    '드레스',
+    [
+      '별빛 드레스',
+      '장미 드레스',
+      '눈꽃 드레스',
+      '해바라기 드레스',
+      '딸기 파티',
+      '얼음 궁전',
+      '달빛 마법',
+      '빨간 장미',
+      '꽃 한복',
+      '꼬마 선장',
+      '발레리나',
+      '생크림 케이크',
+      '바다 조개',
+      '크리스마스',
+      '벚꽃 축제',
+      '밤하늘',
+      '나비 요정',
+      '하얀 진주',
+      '파란 꽃',
+      '별빛 서커스',
+    ],
+  ],
+  [
+    'top',
+    '윗옷',
+    [
+      '장미 블라우스',
+      '바다 세일러',
+      '민트 리본',
+      '딸기 카디건',
+      '바다 니트',
+      '산타 코트',
+      '나비 블라우스',
+      '토끼 후드',
+      '눈꽃 재킷',
+      '분홍 저고리',
+      '왕실 재킷',
+      '빨간 체크 셔츠',
+      '발레 블라우스',
+      '청재킷',
+      '장미 퍼프',
+    ],
+  ],
+  ['skirt', '치마', ['보라 튜튜', '남색 주름치마', '분홍 꽃치마', ...themes.map((t) => t + ' 치마')]],
+  [
+    'shoe',
+    '신발',
+    [
+      '장미 구두',
+      '유리 구두',
+      '레이스 부츠',
+      '발레 슬리퍼',
+      '파란 운동화',
+      '빨간 털부츠',
+      '나비 구두',
+      '토끼 실내화',
+      '눈꽃 부츠',
+      '꽃신',
+      '왕실 로퍼',
+      '체크 운동화',
+      '조개 구두',
+      '파란 농구화',
+      '장미 샌들',
+    ],
+  ],
+  [
+    'pin',
+    '머리 장식',
+    [
+      '보라 리본',
+      '보석 왕관',
+      '꽃핀',
+      '나비 핀',
+      '토끼 머리띠',
+      '고양이 귀',
+      '파랑 보석 왕관',
+      '달 왕관',
+      '딸기 핀',
+      '유니콘 머리띠',
+      '하트 리본',
+      '눈꽃 핀',
+      '별똥별 핀',
+      '조개 핀',
+      '포도 리본',
+      '곰돌이 핀',
+      '체리 리본',
+      '바다 리본',
+      '데이지 핀',
+      '요정 나비',
+    ],
+  ],
+  ['ear', '귀걸이', jewels.map((n) => n + ' 귀걸이')],
+  ['neck', '목걸이', jewels.map((n) => n + ' 목걸이')],
+  [
+    'bag',
+    '가방',
+    ['토끼', '하트', '나비', '딸기', '발레', '꿀벌', '조개', '진주', '초승달', '꽃'].map((t) => t + ' 가방'),
+  ],
+  [
+    'wing',
+    '날개',
+    ['꽃나비', '얼음 요정', '천사', '아기 용', '잠자리', '무당벌레', '호랑나비', '공작새'].map(
+      (t) => t + ' 날개',
+    ),
+  ],
 ];
 export function pieceId(key, value) {
-  return (key === 'pin' ? 'tool' : key) + value;
+  return (key === 'pin' && value < 12 ? 'tool' : key) + value;
+}
+export const rainbow = ['#ff426f', '#ff913a', '#ffdb39', '#33c989', '#33b9ff', '#5861e8', '#bd56ed'];
+const spectrum = Array.from({ length: 256 }, (_, i) => {
+  const pos = (i * 6) / 255,
+    n = Math.min(5, Math.floor(pos));
+  return [1, 3, 5].map((j) => {
+    const channel = (k) => parseInt(rainbow[k].slice(j, j + 2), 16);
+    return channel(n) + (channel(n + 1) - channel(n)) * (pos - n);
+  });
+});
+export function rainbowAt(x, y) {
+  return spectrum[Math.round(Math.max(0, Math.min(1, x * 0.35 + y * 0.95 - 0.15)) * 255)];
+}
+// Follow each rosette in the source sprite. Keep the satin bow outside the petals dyeable.
+const flowers = [
+  [285, 74, 29, 24, 16],
+  [286, 199, 21, 19, 15],
+  [161, 375, 29, 29, 18],
+  [411, 375, 29, 29, 18],
+  [290, 495, 38, 36, 20],
+];
+const leaves = [
+  [
+    [135, 378],
+    [115, 399],
+    [137, 397],
+    [124, 425],
+    [153, 410],
+    [164, 398],
+  ],
+  [
+    [436, 378],
+    [458, 398],
+    [437, 398],
+    [450, 424],
+    [420, 412],
+    [407, 395],
+  ],
+  [
+    [264, 501],
+    [239, 528],
+    [268, 523],
+    [290, 555],
+    [309, 523],
+    [339, 534],
+    [314, 502],
+  ],
+];
+function sunflower(x, y) {
+  for (const [cx, cy, rx, ry, count] of flowers) {
+    const a = (x - cx) / rx,
+      b = (y - cy) / ry;
+    if (Math.abs(a) > 1.06 || Math.abs(b) > 1.06) continue;
+    const edge = 0.95 + 0.062 * Math.cos(Math.atan2(b, a) * count);
+    return clamp01((Math.hypot(a, b) - edge) * 14 + 0.5);
+  }
+  if (y > 377)
+    for (const poly of leaves) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const [a, b] = poly[i],
+          [u, v] = poly[j];
+        if (b > y !== v > y && x < ((u - a) * (y - b)) / (v - b) + a) inside = !inside;
+      }
+      if (inside) return 0;
+    }
+  return 1;
 }
 // Artwork coordinates use a common height of 210, preserving each aspect ratio.
 // Protect same-colour details by position before selecting fabric by pigment.
@@ -60,13 +247,6 @@ const protectedDetails = {
     [126, 131, 16, 10],
   ],
   dress2: [[87, 26, 5]],
-  dress3: [
-    [86, 22, 12],
-    [86, 61, 13],
-    [49, 111, 13],
-    [123, 111, 13],
-    [86, 148, 14],
-  ],
   top0: [[90, 44, 12]],
   top1: [[89, 61, 9]],
   top2: [[89, 49, 29, 28]],
@@ -142,7 +322,7 @@ function dyeMask(source, id, a) {
         strength = (b - r - 3) / 21;
         break;
       case 'dress3':
-        strength = Math.min((g - b - 9) / 38, (r - b - 22) / 40);
+        strength = sunflower(x / scale, y / scale) * Math.min((g - b - 3) / 22, (r - b - 9) / 25);
         break;
       case 'top2':
       case 'shoe2':
@@ -150,8 +330,26 @@ function dyeMask(source, id, a) {
         if (id === 'top2' && y > 90 && (x < 53 || x > 124)) continue;
         strength = Math.min((r - b - 4) / 16, (74 - (r - b)) / 26);
         break;
-      default:
-        continue;
+      default: {
+        const warm = Math.min((r - g - 3) / 18, (b - g + 11) / 14);
+        const cool = (b - Math.min(r, g) - 4) / 17;
+        const gold = Math.min((g - b - 9) / 28, (r - b - 18) / 34);
+        const u = (x * source.height) / source.width / 210,
+          v = y / 210;
+        if (id === 'pin14' || id === 'pin15') strength = gold;
+        else if (['pin20', 'wing6', 'bag5'].includes(id)) strength = gold;
+        else if (id.startsWith('ear') || id.startsWith('neck')) strength = gold;
+        else if (['pin26', 'bag7', 'wing2', 'shoe7', 'top7', 'dress17'].includes(id))
+          strength = Math.min((b - g + 14) / 16, (248 - g) / 32);
+        else strength = Math.max(warm, cool);
+        if (id === 'dress4' && g < 112 && b < 110 && r > g * 1.6) strength = 0;
+        if (id === 'pin16' && v > 0.26 && v < 0.8 && u > 0.35 && u < 0.68 && r > g * 1.5) strength = 0;
+        if (id === 'pin22' && u > 0.33 && u < 0.68 && v > 0.35) strength = 0;
+        if (id === 'pin24' && v > 0.58) strength = 0;
+        if (id === 'wing0' || id === 'wing1' || id === 'wing3' || id === 'wing7')
+          if (Math.abs(u - 0.5) < 0.055 && Math.abs(v - 0.5) < 0.16) strength = 0;
+        break;
+      }
     }
     if (strength <= 0) continue;
     for (const [cx, cy, rx, ry = rx] of details) {
@@ -180,10 +378,13 @@ export function garment(c, images, state, key, value = state[key]) {
   const data = g.getImageData(0, 0, canvas.width, canvas.height),
     a = data.data;
   const mask = hit?.mask ?? dyeMask(source, id, a);
-  const rgb = dyes[tone][1]
-    .slice(1)
-    .match(/../g)
-    .map((v) => parseInt(v, 16));
+  const solid =
+    tone === 6
+      ? null
+      : dyes[tone][1]
+          .slice(1)
+          .match(/../g)
+          .map((v) => parseInt(v, 16));
   for (let i = 0; i < a.length; i += 4) {
     if (!a[i + 3]) continue;
     const r = a[i],
@@ -191,6 +392,7 @@ export function garment(c, images, state, key, value = state[key]) {
       b = a[i + 2];
     const amount = mask[i / 4] / 255;
     if (!amount) continue;
+    const rgb = solid ?? rainbowAt(((i / 4) % canvas.width) / canvas.width, i / a.length);
     const light = (0.3 * r + 0.5 * green + 0.2 * b) / 255;
     for (let k = 0; k < 3; k++) {
       const colour =

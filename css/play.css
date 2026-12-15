@@ -1247,3 +1247,87 @@ dialog header {
     min-height: 44px;
   }
 }
+.royalGrid i.rainbowDye {
+  background: linear-gradient(
+    138deg,
+    #ff426f 8%,
+    #ff913a 22%,
+    #ffdb39 36%,
+    #33c989 50%,
+    #33b9ff 64%,
+    #5861e8 78%,
+    #bd56ed 92%
+  );
+}
+.clearAccessories span {
+  font-size: 22px;
+  color: #ac537a;
+}
+#princess .bookPages {
+  grid-template-columns: 1fr auto 1fr !important;
+  gap: 12px;
+}
+#princess .bookPages button {
+  width: 100%;
+  max-width: none;
+  min-height: 40px;
+  height: clamp(42px, 6vh, 58px);
+  font-size: 34px;
+  padding: 0;
+  justify-self: stretch;
+}
+@media (orientation: landscape) and (min-width: 700px) {
+  #princess .royalPanel {
+    gap: clamp(7px, 1.25vh, 14px);
+    padding: clamp(6px, 1.2vh, 15px);
+  }
+  #princess .closetTabs button {
+    height: clamp(48px, 9vh, 96px);
+  }
+  #princess .closetTabs {
+    row-gap: 9px;
+  }
+  #princess .royalPanel .hairColours .royalBtn:last-child {
+    grid-column: span 2;
+  }
+  #princess .outfitColours button {
+    padding: 1px;
+    border-radius: 16px;
+  }
+  #princess .royalPanel .pickGrid {
+    min-height: 106px;
+    flex-basis: 106px;
+  }
+}
+@media (orientation: landscape) and (max-height: 620px) {
+  #princess .closetTabs small {
+    display: none;
+  }
+  #princess .closetTabs img {
+    height: 100%;
+  }
+  #princess .closetTabs button {
+    height: 46px;
+  }
+}
+@media (orientation: portrait) {
+  #princess .royalPanel[data-room='2'] {
+    grid-template-columns: 32% 1fr 26%;
+    align-items: start;
+  }
+  #princess .royalPanel .closetTabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  #princess .royalPanel .bookPages {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  #princess .royalPanel[data-room='0'] .hairColours {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  #princess .royalPanel[data-room='2'] .closetTabs button,
+  #princess .royalPanel[data-room='2'] .colourTray button {
+    min-height: 36px;
+    height: clamp(36px, 4.6vh, 60px);
+  }
+}

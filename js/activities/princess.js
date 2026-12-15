@@ -15,9 +15,43 @@ const guides = [
   '입고 싶은 옷을 콕 눌러 봐. 아래 동그라미를 누르면 색이 바뀌어!',
   '무도회에 왔어! 빛나는 별 세 개를 찾아서 콕 눌러 줘.',
 ];
-const hairNames = ['긴 웨이브', '앞머리 단발', '진주 올림머리', '리본 양 갈래', '옆으로 묶은 머리'];
+const hairNames = [
+  '긴 웨이브',
+  '앞머리 단발',
+  '진주 올림머리',
+  '리본 양 갈래',
+  '옆으로 묶은 머리',
+  '동글 단발',
+  '구름 파마',
+  '짧은 머리',
+  '바깥말이 단발',
+  '양쪽 만두',
+  '두 갈래 땋기',
+  '꼬불 양 갈래',
+  '발레 올림머리',
+  '긴 생머리',
+  '물결 파마',
+  '옆으로 땋기',
+  '풍성한 긴 머리',
+  '왕관 땋기',
+  '방울 양 갈래',
+  '높은 말총머리',
+];
 const colors = ['#ff7c88', '#ff945f', '#ed63b4', '#b988fd'];
-const basics = { hair: 0, dress: 0, pin: null, top: 0, skirt: 0, shoe: 0, mode: 'gown', tone: 0 };
+const basics = {
+  hair: 0,
+  dress: 0,
+  pin: null,
+  ear: null,
+  neck: null,
+  bag: null,
+  wing: null,
+  top: 0,
+  skirt: 0,
+  shoe: 0,
+  mode: 'gown',
+  tone: 0,
+};
 const sprite = (key) => `<img alt="" draggable="false" src="${asset(key)}"/>`;
 const tool = (n) => sprite('tool' + n);
 const littleStar =
@@ -74,7 +108,9 @@ export default {
     dockNav();
     wide.addEventListener?.('change', dockNav);
     const historyByRoom = [[], [], []];
-    const pages = {};
+    const pages = { hair: Math.floor(state.hair / 6) };
+    for (const [key] of wardrobe)
+      pages[key] = Math.floor((key === 'pin' ? (state.pin ?? 8) - 8 : (state[key] ?? 0)) / 4);
     function remember() {
       const stack = historyByRoom[room];
       if (!stack) return;
@@ -85,9 +121,11 @@ export default {
       const prior = historyByRoom[room]?.pop();
       if (!prior) return;
       const saved = JSON.parse(prior);
-      const keys = [['hair', 'tone'], ['make'], ['dress', 'top', 'skirt', 'pin', 'shoe', 'mode', 'dyes']][
-        room
-      ];
+      const keys = [
+        ['hair', 'tone'],
+        ['make'],
+        ['dress', 'top', 'skirt', 'pin', 'ear', 'neck', 'bag', 'wing', 'shoe', 'mode', 'dyes'],
+      ][room];
       for (const key of keys) state[key] = saved[key];
       if (room === 0) pages.hair = Math.floor(state.hair / 6);
       if (room === 2) {
@@ -304,11 +342,13 @@ export default {
     }
 
     const swatch = (hex) =>
-      '<i style="background:radial-gradient(circle at 33% 22%,#fff,' +
-      hex +
-      ' 48%, ' +
-      hex +
-      ' 76%,#954970)"></i>';
+      hex === 'rainbow'
+        ? '<i class="rainbowDye"></i>'
+        : '<i style="background:radial-gradient(circle at 33% 22%,#fff,' +
+          hex +
+          ' 48%, ' +
+          hex +
+          ' 76%,#954970)"></i>';
     let drag = null;
     function finish() {
       if (!drag) return;
@@ -430,7 +470,7 @@ export default {
           pages[id] = (page + delta + total) % total;
           controls();
           sfx.pop();
-          speak('다른 것도 볼까?');
+          speak(pages[id] + 1 + '번째야!');
         };
         const pager = grid(3);
         pager.className += ' bookPages';
@@ -456,7 +496,14 @@ export default {
         const looks = grid(3);
         looks.className += ' pickGrid hairPicks';
         const hair = (i) =>
-          change('hair', i, hairNames[i] + '! 정말 잘 어울려!', [0, 2, 3, 1, 0][i], i === 1 ? 24 : 72, 29);
+          change(
+            'hair',
+            i,
+            hairNames[i] + '! 정말 잘 어울려!',
+            [0, 2, 3, 1, 0][i % 5],
+            i === 1 ? 24 : 72,
+            29,
+          );
 
         pageItems(hairNames, 'hair', 6, looks, (name, i) => {
           const b = button(looks, name, '', () => hair(i), state.hair === i);
@@ -464,15 +511,20 @@ export default {
             const preview = document.createElement('canvas');
             preview.width = preview.height = 170;
             const g = preview.getContext('2d');
-            g.translate(-24, 0);
-            g.scale(1.3, 1.3);
-            drawRoyal(g, images, { ...state, hair: i, pin: null }, 0);
+            g.translate(-10, 0);
+            g.scale(1.12, 1.12);
+            drawRoyal(
+              g,
+              images,
+              { ...state, hair: i, pin: null, wing: null, ear: null, neck: null, bag: null },
+              0,
+            );
             b.append(preview);
           }
         });
-        const palette = grid();
+        const palette = grid(5);
         palette.className += ' colourTray hairColours';
-        rows(['밤색', '검정', '금빛', '분홍', '보라', '파랑', '민트', '밀크티'], (name, i) =>
+        rows(['밤색', '검정', '금빛', '분홍', '보라', '파랑', '민트', '밀크티', '무지개'], (name, i) =>
           button(
             palette,
             name,
@@ -545,11 +597,24 @@ export default {
             category === i,
           );
         });
+        const clear = button(tabs, '장식 모두 빼기', '<span>✕</span><small>장식 빼기</small>', () => {
+          if (!wardrobe.slice(4).some(([key]) => state[key] != null)) {
+            speak('이미 장식을 다 뺐어!');
+            return;
+          }
+          remember();
+          for (const [key] of wardrobe.slice(4)) state[key] = null;
+          render();
+          controls();
+          react('pin');
+          speak('장식을 모두 뺐어!');
+        });
+        clear.className += ' clearAccessories';
         const [key, name, items] = wardrobe[category];
         const choices = grid(2);
         choices.className += ' pickGrid';
         const active = category >= 3 || (category === 0) === (state.mode === 'gown');
-        const partY = [64, 39, 58, 89, 14][category];
+        const partY = [64, 39, 58, 89, 14, 23, 31, 54, 37][category];
         pageItems(items, key, 4, choices, (label, i) => {
           const value = key === 'pin' ? 8 + i : i;
           const b = button(
@@ -557,7 +622,7 @@ export default {
             label,
             '',
             () => {
-              const remove = key === 'pin' && state.pin === value;
+              const remove = category >= 4 && state[key] === value;
               change(key, remove ? null : value, remove ? '장식을 뺐어!' : label + '!', null, 50, partY);
             },
             active && state[key] === value,
@@ -572,7 +637,7 @@ export default {
             b.append(tile);
           }
         });
-        const palette = grid(6);
+        const palette = grid(dyes.length);
         palette.className += ' colourTray outfitColours';
         const id = pieceId(key, state[key]);
         const wearing = active && state[key] != null;
