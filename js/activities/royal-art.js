@@ -243,137 +243,322 @@ function collarClip(c, halfWidth, edge, depth) {
   c.closePath();
   c.clip('evenodd');
 }
-function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
+// Coordinates are in body units relative to the centre of the collar.
+// The source art has different waist and cuff heights, even in one collection.
+const boots = new Set([2, 4, 5, 8, 10, 11, 13]);
+const shoeFit = [
+  // width, height, top, front edge as a fraction of shoe height
+  [118, 88, 455, 0.55],
+  [118, 88, 455, 0.56],
+  [118, 88, 455, 0],
+  [98, 68, 468, 0.23],
+  [100, 66, 470, 0],
+  [106, 78, 457, 0],
+  [99, 65, 471, 0.55],
+  [102, 65, 471, 0.29],
+  [104, 80, 456, 0],
+  [98, 66, 470, 0.56],
+  [100, 66, 470, 0],
+  [100, 66, 470, 0],
+  [99, 65, 471, 0.56],
+  [100, 69, 467, 0],
+  [98, 68, 468, 0.65],
+];
+function footwear(c, images, s, bend) {
+  const [w, h, y, lip] = shoeFit[s.shoe];
+  const shoe = garment(c, images, s, 'shoe');
   c.save();
   c.translate(0, -bend);
-  for (let d of [-1, 1]) {
+  const paint = () => c.drawImage(shoe, -w / 2, y, w, h);
+  if (!boots.has(s.shoe)) paint();
+  for (const sign of [-1, 1]) {
     c.save();
-    c.scale(d, 1);
-    let leg = c.createLinearGradient(4, 0, 46, 0);
+    c.scale(sign, 1);
+    const ankle = s.shoe === 0 ? 25 : s.shoe === 1 ? 26 : w / 4,
+      bottom = y + h * (lip || 0.19);
+    const leg = c.createLinearGradient(6, 0, 44, 0);
     leg.addColorStop(0, '#c4999f');
     leg.addColorStop(0.5, '#fff7f1');
     leg.addColorStop(1, '#cb9ea7');
     c.fillStyle = leg;
     c.beginPath();
-    c.moveTo(3, 294);
-    c.lineTo(46, 294);
-    c.bezierCurveTo(36, 373, 55, 364, 35, 462);
-    c.lineTo(14, 462);
+    c.moveTo(3, 283);
+    c.lineTo(46, 283);
+    c.bezierCurveTo(36, 373, 55, 364, ankle + 11, 454);
+    const breadth = [0, 1, 6, 9, 12].includes(s.shoe) ? 16 : 12;
+    c.bezierCurveTo(ankle + 10, 466, ankle + breadth, Math.max(468, bottom - 13), ankle + breadth, bottom);
+    c.quadraticCurveTo(ankle, bottom + 5, ankle - breadth, bottom);
+    c.bezierCurveTo(ankle - breadth, Math.max(468, bottom - 13), ankle - 10, 466, ankle - 11, 454);
     c.bezierCurveTo(15, 428, 0, 388, 6, 363);
     c.closePath();
     c.fill();
     c.restore();
   }
-  c.drawImage(garment(c, images, s, 'shoe'), -59, 455, 118, 88);
-  if (![2, 5, 7, 8, 13].includes(s.shoe))
-    for (const d of [-1, 1]) {
-      c.save();
-      c.scale(d, 1);
-      const sock = c.createLinearGradient(4, 0, 46, 0);
-      sock.addColorStop(0, '#c4999f');
-      sock.addColorStop(0.5, '#fff7f1');
-      sock.addColorStop(1, '#cb9ea7');
-      c.fillStyle = sock;
-      c.beginPath();
-      c.moveTo(14, 452);
-      c.lineTo(36, 452);
-      c.bezierCurveTo(32, 477, 40, 485, 36, 503);
-      c.quadraticCurveTo(24, 510, 12, 502);
-      c.quadraticCurveTo(15, 480, 14, 452);
-      c.fill();
-      c.restore();
-    }
-  c.restore();
-  c.save();
-  c.rotate(lean);
-  if (s.mode === 'mix') {
-    const top = garment(c, images, s, 'top');
-    const blouse = () => {
-      if (s.top < 3) {
-        c.drawImage(top, -114, -24, 228, 303);
-        return;
-      }
-      const h = s.top === 9 ? 229 : 202;
-      for (const d of [-1, 1]) {
-        c.save();
-        c.scale(d, 1);
-        oval(c, 95, h - 4, 12, 24, '#e3b7b0');
-        oval(c, 94, h - 6, 10, 22, '#fff4f0');
-        oval(c, 84, h - 7, 4, 11, '#ffe2cf');
-        c.restore();
-      }
-      c.drawImage(top, -112, -9, 224, h);
-    };
-    c.save();
-    collarClip(c, 24, 0, 14);
-    blouse();
-    c.restore();
-    c.save();
-    c.translate(0, 160);
-    c.rotate(-skirt);
-    c.translate(0, -160);
-    const hem = garment(c, images, s, 'skirt');
-    if (s.skirt < 3) c.drawImage(hem, -133, 128, 266, 263);
-    else c.drawImage(hem, -142, 139, 284, 234);
-    c.restore();
+  if (boots.has(s.shoe)) paint();
+  else {
     c.save();
     c.beginPath();
-    c.rect(-125, 148, 55, 155);
-    c.rect(70, 148, 55, 155);
+    for (const sign of [-1, 1]) {
+      const x = (sign * w) / 4,
+        edge = y + h * lip;
+      c.moveTo(x - 20, edge - 3);
+      c.quadraticCurveTo(x, edge + 6, x + 20, edge - 3);
+      c.lineTo(x + 20, y + h + 1);
+      c.lineTo(x - 20, y + h + 1);
+      c.closePath();
+    }
+    if (s.shoe === 0) c.rect(-55, y + h * 0.385, 110, h * 0.084);
+    if (s.shoe === 14) c.rect(-55, y + h * 0.145, 110, h * 0.13);
+    c.clip();
+    paint();
+    c.restore();
+  }
+  c.restore();
+}
+// The original pearl glove has individual fingers and a shaded thumb.
+// Register its wrist inside the cuff. Mirror the right glove for the left hand.
+function glove(c, images, side, x, y, angle) {
+  c.save();
+  c.scale(side, 1);
+  c.translate(x, y);
+  c.rotate(angle);
+  c.drawImage(images.top0, 304, 345, 66, 88, -16, -5, 34, 48);
+  c.restore();
+}
+const gownFit = [
+  // shoulder scale, waist in source, cuff span and drop, cuff tilt
+  [2.04, 59, 62, 83, 0.42],
+  [2.11, 57, 61, 81, 0.38],
+  [2.18, 58, 59, 83, 0.41],
+  [2.12, 61, 60, 82, 0.38],
+  [2.33, 53, 65, 85, 0.41],
+  [2.12, 63, 60, 82, 0.42],
+  [2.26, 58, 57, 76, 0.43],
+  [2.16, 62, 60, 80, 0.37],
+  [2.07, 58, 60, 81, 0.43],
+  [2.18, 59, 57, 82, 0.34],
+  [2.13, 62, 59, 81, 0.42],
+  [2.06, 58, 59, 82, 0.36],
+  [2.12, 59, 61, 80, 0.42],
+  [2.23, 56, 61, 81, 0.4],
+  [2.05, 57, 60, 80, 0.44],
+  [2.18, 61, 59, 82, 0.42],
+];
+const fitted = new WeakMap();
+function fittedGown(c, img, index) {
+  if (fitted.has(img)) return fitted.get(img);
+  const [shoulder, waist, cuff, drop] = gownFit[index];
+  const w = 920,
+    h = 956;
+  const layer = c.canvas.ownerDocument?.createElement('canvas') ?? new c.canvas.constructor(w, h);
+  layer.width = w;
+  layer.height = h;
+  const g = layer.getContext('2d');
+  // A continuous fit through collar, shoulders, belt, wrists and hem.
+  // Use a dense canvas once per garment and colour, never on an animation tick.
+  const marks = [
+    [0, 0, 2.26],
+    [26, 64, shoulder],
+    [waist, 151, 1.91],
+    [drop, 211, 108 / cuff],
+    [134, 328, 1.99],
+    [220, 478, 2.04],
+  ];
+  for (let row = 0; row < h; row++) {
+    const y = row / 2;
+    const n = marks.findIndex((m) => m[1] > y);
+    const [a, b, d] = marks[n - 1],
+      [e, f, q] = marks[n];
+    const t = (y - b) / (f - b),
+      sy = ((a + (e - a) * t) * img.height) / 220;
+    const width = 440 * (d + (q - d) * t * t * (3 - 2 * t));
+    // Expand the bodice without moving the sleeve ends or skirt hem.
+    const stretch = (index === 4 ? 0.08 : 0.24) * smooth(12, 57, y) * (1 - smooth(145, 215, y));
+    const centre = 2 * Math.round(width * 0.095 * (1 + stretch));
+    const outside = Math.round((width - centre) / 2);
+    const left = (w - centre) / 2;
+    const slice = Math.min(img.height - sy, 0.55);
+    g.drawImage(img, 0, sy, img.width * 0.405, slice, left - outside, row, outside, 1);
+    g.drawImage(img, img.width * 0.405, sy, img.width * 0.19, slice, left, row, centre, 1);
+    g.drawImage(img, img.width * 0.595, sy, img.width * 0.405, slice, left + centre, row, outside, 1);
+  }
+  fitted.set(img, layer);
+  return layer;
+}
+const shirts = [
+  // width, height, top, half neck, depth, wrist x, wrist y
+  [220, 216, -13, 23, 8, 92, 198],
+  [218, 213, -12, 22, 10, 91, 196],
+  [228, 217, -15, 21, 9, 92, 197],
+  [218, 216, -14, 20, 9, 92, 198],
+  [228, 216, -14, 22, 11, 94, 198],
+  [216, 215, -13, 20, 9, 92, 198],
+  [222, 234, -14, 21, 12, 88, 213],
+  [219, 216, -13, 20, 9, 92, 198],
+  [219, 212, -11, 21, 10, 92, 196],
+  [222, 215, -12, 22, 8, 93, 198],
+  [218, 216, -11, 23, 10, 90, 200],
+  [218, 215, -12, 20, 9, 91, 197],
+];
+// The inner seam changes direction along the arm. A straight rectangular
+// cut here would either take a notch out of the sleeve or expose the shirt hem.
+const seams = [
+  [40, 44, 52, 63],
+  [42, 45, 52, 63],
+  [40, 44, 52, 63],
+  [53, 59, 67, 71],
+  [52, 58, 65, 70],
+  [49, 55, 65, 68],
+  [50, 56, 64, 68],
+  [55, 59, 65, 72],
+  [50, 56, 62, 66],
+  [49, 49, 56, 61],
+  [51, 56, 63, 69],
+  [52, 57, 63, 71],
+  [53, 56, 62, 71],
+  [55, 58, 62, 67],
+  [45, 51, 56, 62],
+];
+const skirtFit = [
+  [279, 263, 119],
+  [275, 268, 117],
+  [281, 266, 119],
+  [285, 230, 139],
+  [278, 230, 139],
+  [288, 239, 138],
+  [296, 233, 138],
+  [292, 222, 139],
+  [283, 235, 139],
+  [294, 237, 138],
+  [294, 233, 138],
+  [297, 224, 139],
+  [291, 237, 138],
+  [287, 225, 139],
+  [284, 233, 139],
+];
+function separates(c, images, s, skirt) {
+  const top = garment(c, images, s, 'top'),
+    hem = garment(c, images, s, 'skirt');
+  const [w, h, y, neck, depth, wx, wy] = shirts[s.top - 3] || [228, 303, -24, 24, 14];
+  const [sw, sh, sy] = skirtFit[s.skirt];
+  const blouse = () => c.drawImage(top, -w / 2, y, w, h);
+  // Tuck the hem into the waist. Draw the outer sleeves over the waistband.
+  const old = s.top < 3;
+  const waist = s.top === 9 ? 123 : old ? 143 : 133;
+  const shift = waist - (s.skirt < 3 ? 140 : 139);
+  c.save();
+  c.beginPath();
+  c.rect(-150, -50, 300, 173);
+  c.moveTo(-53, 122);
+  c.lineTo(53, 122);
+  c.lineTo(44, waist + 13);
+  c.lineTo(-44, waist + 13);
+  c.closePath();
+  c.clip();
+  collarClip(c, neck, -4, depth);
+  blouse();
+  c.restore();
+  c.save();
+  c.translate(0, waist);
+  c.rotate(-skirt * 0.32);
+  c.translate(0, -waist + shift);
+  const band = s.skirt < 3 ? sy + [24, 25, 23][s.skirt] : sy;
+  if (s.skirt >= 3) {
+    c.beginPath();
+    c.moveTo(-170, band);
+    c.lineTo(-51, band);
+    c.quadraticCurveTo(0, band + 10, 51, band);
+    c.lineTo(170, band);
+    c.lineTo(170, 410);
+    c.lineTo(-170, 410);
+    c.closePath();
+    c.clip();
+  }
+  c.drawImage(hem, -sw / 2, sy, sw, sh);
+  c.restore();
+  for (const side of [-1, 1]) {
+    if (s.top >= 3) glove(c, images, side, wx, wy, -0.02);
+    c.save();
+    c.beginPath();
+    const [a, b, d, e] = seams[s.top];
+    c.moveTo(side * a, 118);
+    c.lineTo(side * 139, 118);
+    c.lineTo(side * 139, 292);
+    c.lineTo(side * e, 292);
+    c.lineTo(side * e, 193);
+    c.lineTo(side * d, 166);
+    c.lineTo(side * b, 143);
+    c.closePath();
     c.clip();
     blouse();
     c.restore();
-  } else {
-    if (s.dress >= 4) {
+  }
+}
+function neckBase(c, s) {
+  // Continue the neck down to the front seam, underneath the closed collar.
+  const mix = s.mode === 'mix';
+  const width = mix ? [23, 23, 23, 26, 26, 23, 25, 25, 24, 23, 24, 22, 25, 24, 23][s.top] : 20;
+  const base = c.createLinearGradient(-width, 0, width, 0);
+  for (const [t, col] of [
+    [0, '#9a5640'],
+    [0.22, '#c27c59'],
+    [0.6, '#edac85'],
+    [0.83, '#eeaf87'],
+    [1, '#b56d54'],
+  ])
+    base.addColorStop(t, col);
+  c.save();
+  c.fillStyle = base;
+  c.beginPath();
+  c.moveTo(-17, -12);
+  c.quadraticCurveTo(-19, -7, -width, -3);
+  c.lineTo(-width, 13);
+  c.lineTo(width, 13);
+  c.lineTo(width, -3);
+  c.quadraticCurveTo(19, -7, 17, -12);
+  c.closePath();
+  c.fill();
+  c.restore();
+}
+function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
+  footwear(c, images, s, bend);
+  c.save();
+  c.rotate(lean);
+
+  if (s.mode === 'mix') separates(c, images, s, skirt);
+  else {
+    c.rotate(-skirt * 0.42);
+    const source = garment(c, images, s, 'dress');
+    if (s.dress < 4) {
+      const [x, y] = collars[s.dress];
+      c.scale(0.76, [0.846, 0.846, 0.798, 0.805][s.dress]);
+      collarClip(c, 26, -7, 23);
+      c.drawImage(source, -x, -y);
+    } else {
+      const index = s.dress - 4,
+        cloth = fittedGown(c, source, index);
       c.save();
-      c.rotate(-skirt * 0.57);
-      collarClip(c, 24, -5, 17);
-      const gown = garment(c, images, s, 'dress');
-      c.drawImage(gown, -206, -8, 412, 474);
-      const [dx, dy] = [
-        [116, 161],
-        [114, 160],
-        [111, 159],
-        [112, 163],
-        [117, 176],
-        [108, 163],
-        [115, 154],
-        [115, 158],
-        [115, 157],
-        [114, 158],
-        [118, 158],
-        [112, 158],
-        [112, 157],
-        [114, 158],
-        [115, 158],
-        [115, 159],
-      ][s.dress - 4];
+      collarClip(c, 17, -4, 12);
+      c.drawImage(cloth, -230, -16, 460, 478);
+      c.restore();
       for (const side of [-1, 1]) {
+        // Lay the slanted cuff over the glove, without covering fingers with the skirt.
+        const angle = gownFit[index][4];
+        glove(c, images, side, 108, 194, angle - 0.55);
         c.save();
         c.scale(side, 1);
-        c.translate(dx, dy);
-        c.rotate(-0.35);
-        const silk = c.createLinearGradient(-12, 0, 12, 0);
-        silk.addColorStop(0, '#c99692');
-        silk.addColorStop(0.48, '#fff8f1');
-        silk.addColorStop(1, '#e6bdb0');
-        oval(c, 0, 10, 11, 19, silk);
-        oval(c, -9, 9, 4, 10, '#f9dace');
-        oval(c, 0, -3, 14, 5, '#c18b59');
-        oval(c, 0, -5, 14, 4, '#fff1cf');
+        c.translate(108, 194);
+        c.rotate(-angle);
+        c.beginPath();
+        c.rect(-21, -17, 42, 20);
+        c.clip();
+        c.rotate(angle);
+        c.translate(-108, -194);
+        c.scale(side, 1);
+        c.drawImage(cloth, -230, -16, 460, 478);
         c.restore();
       }
-      c.restore();
-      c.restore();
-      return;
     }
-    const [x, y] = collars[s.dress];
-    c.save();
-    c.rotate(-skirt * 0.57);
-    c.scale(0.76, [0.846, 0.846, 0.798, 0.805][s.dress]);
-    collarClip(c, 26, -7, 23);
-    c.drawImage(garment(c, images, s, 'dress'), -x, -y);
-    c.restore();
   }
   c.restore();
 }
@@ -438,6 +623,13 @@ export function drawRoyal(c, images, s, room, pose = {}) {
     c.drawImage(garment(c, images, s, 'wing'), -597, -94, 1194, 710);
     c.restore();
   }
+  if (s.mode === 'mix' || s.dress >= 4) {
+    c.save();
+    c.scale(2, 2);
+    c.translate(0, s.mode === 'mix' ? 7 : 9);
+    neckBase(c, s);
+    c.restore();
+  }
   head(c, images, hair, tone, lag);
   c.save();
   hairSpace(c);
@@ -452,8 +644,8 @@ export function drawRoyal(c, images, s, room, pose = {}) {
   c.save();
   c.rotate(pose.lean || 0);
   if (s.bag != null) {
-    const mx = s.mode === 'mix' ? 97 : s.dress >= 4 ? 121 : 105;
-    const my = s.mode === 'mix' ? (s.top < 3 ? 217 : 177) : s.dress >= 4 ? 154 : 181;
+    const mx = s.mode === 'mix' ? 97 : s.dress >= 4 ? 115 : 105;
+    const my = s.mode === 'mix' ? (s.top < 3 ? 217 : shirts[s.top - 3][6] + 13) : s.dress >= 4 ? 207 : 181;
     c.save();
     c.translate(mx, my);
     c.rotate(-0.11 + lag);
