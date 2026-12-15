@@ -35,7 +35,7 @@ export const kit = [
   ['립스틱', '입술을 따라 쓱 칠해 봐.', 'lip'],
   ['아이섀도', '눈 위를 살살 칠해 봐.', 'shadow'],
   ['눈동자', '마음에 드는 눈 색을 골라 봐.', 'iris'],
-  ['지우개', '스티커나 화장을 하나씩 톡 지워 봐.', 'erase'],
+  ['지우개', '지우고 싶은 곳을 쓱쓱 문질러 봐.', 'erase'],
   ...[
     ['하트', 'heart', 0],
     ['꽃송이', 'flower', 2],
@@ -79,33 +79,55 @@ export function applyPaint(make, drag, x, y, distance, remember) {
     return true;
   }
   if (type === 'erase') {
-    if (drag.changed) return;
-    let hit = -1,
-      best = 19;
-    make.stickers.forEach((v, i) => {
-      const d = Math.hypot(v.x - x, v.y - y);
-      if (d <= best) {
-        hit = i;
-        best = d;
+    // Sample the whole stroke, including gaps between fast pointer events.
+    const from = drag.lastPoint;
+    drag.lastPoint = { x, y };
+    if (!from) return false;
+    const length = Math.hypot(x - from.x, y - from.y);
+    if (!length) return false;
+    drag.travel = (drag.travel || 0) + length;
+    if (drag.travel < 3) return false;
+    const steps = Math.ceil(length / 3),
+      step = length / steps;
+    let dirty = false;
+    for (let i = 0; i < steps; i++) {
+      const t = (i + 0.5) / steps,
+        px = from.x + (x - from.x) * t,
+        py = from.y + (y - from.y) * t;
+      if (Math.abs(px) > 135 || py > 25 || py < -265) continue;
+      let sticker = false;
+      for (let n = make.stickers.length - 1; n >= 0; n--) {
+        const item = make.stickers[n];
+        const d = Math.hypot(item.x - px, item.y - py);
+        if (d > 18) continue;
+        change();
+        dirty = sticker = true;
+        item.opacity = (item.opacity ?? 1) - (step * Math.min(1, (19 - d) / 7)) / 17;
+        if (item.opacity <= 0.04) make.stickers.splice(n, 1);
       }
-    });
-    if (hit >= 0) {
-      change();
-      make.stickers.splice(hit, 1);
-      return true;
+      if (sticker) continue;
+      const side = px < 0 ? 'L' : 'R';
+      const zones = [
+        ['lip', 5, -50, 43, 22],
+        ['brush' + side, 57, -81, 34, 25],
+        ['shadow' + side, 48, -139, 37, 23],
+      ];
+      for (const [key, cx, cy, rx, ry] of zones) {
+        if (!make[key]) continue;
+        const d = Math.hypot(((key === 'lip' ? px : Math.abs(px)) - cx) / rx, (py - cy) / ry);
+        if (d >= 1) continue;
+        change();
+        dirty = true;
+        make[key][1] -= (step * Math.min(1, (1 - d) * 3)) / 48;
+        if (make[key][1] <= 0.035) delete make[key];
+      }
     }
+    return dirty;
   }
   if (u > 118 || y < -182 || y > -5) return;
   const lip = u < 46 && y > -68,
     cheek = u > 16 && y > -112 && y < -43,
     eye = u > 12 && y <= -103;
-  if (type === 'erase') {
-    const key = lip && make.lip ? 'lip' : eye ? 'shadow' + side : cheek ? 'brush' + side : null;
-    if (!key || !make[key]) return;
-    change();
-    delete make[key];
-    return true;
-  }
   const key =
     type === 'lip'
       ? lip && 'lip'
@@ -342,8 +364,9 @@ export function drawIrises(c, index) {
   }
 }
 export function drawStickers(c, items) {
-  for (const { type, col, x, y } of items || []) {
+  for (const { type, col, x, y, opacity = 1 } of items || []) {
     c.save();
+    c.globalAlpha *= opacity;
     c.translate(x - 11, y - x * 0.18);
     c.rotate(x * 0.002);
     motif(c, type, col);
