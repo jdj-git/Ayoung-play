@@ -1,3 +1,4 @@
+import { kit, shades, shadeNames, needsColor, applyPaint, toolPreview } from './vanity.js';
 import { dyes, wardrobe, pieceId, garment } from './wardrobe.js';
 import { poseAt } from './royal-motion.js';
 import { CALL } from '../config.js';
@@ -11,7 +12,7 @@ import { drawRoyal, tones, layout, asset, royalFiles } from './royal-art.js';
 const names = ['미용실', '화장대', '드레스룸', '무도회'];
 const guides = [
   CALL + ' 안녕! 위로 쓱 밀어서 머리 모양을 골라 봐.',
-  '붓이나 립스틱을 고르고, 색을 골라서 살살 문질러 봐!',
+  '화장 도구를 골라 봐. 꽃이나 나비도 볼에 콕 찍을 수 있어!',
   '옷을 위로 쓱 밀어 봐. 마음에 드는 옷을 누르고 아래에서 색을 골라 봐!',
   '무도회에 왔어! 빛나는 별 세 개를 찾아서 콕 눌러 줘.',
 ];
@@ -38,7 +39,7 @@ const hairNames = [
   '높은 말총머리',
   '잔앞머리 양 갈래',
 ];
-const colors = ['#ff7c88', '#ff945f', '#ed63b4', '#b988fd'];
+
 const basics = {
   hair: 0,
   dress: 0,
@@ -394,6 +395,48 @@ export default {
           hex +
           ' 76%,#954970)"></i>';
     let drag = null;
+    function showTarget() {
+      effects.replaceChildren();
+      if (brush === null || brush === 3 || brush === 11 || (needsColor(brush) && color === null)) return;
+      const targets =
+        brush === 1
+          ? [[394, 552]]
+          : brush === 4
+            ? [
+                [277, 411],
+                [440, 378],
+              ]
+            : brush === 5
+              ? [
+                  [317, 503],
+                  [443, 478],
+                ]
+              : brush === 2
+                ? [
+                    [254, 510],
+                    [500, 466],
+                  ]
+                : [
+                    [278, 526],
+                    [478, 485],
+                  ];
+      for (const [x, y] of targets) {
+        const ring = document.createElement('span');
+        ring.className = 'faceHint';
+        ring.style.left = x / 8 + '%';
+        ring.style.top = y / 8 + '%';
+        effects.append(ring);
+        if (!reduced())
+          ring.animate?.(
+            [
+              { scale: '.68', opacity: 1 },
+              { scale: '1.25', opacity: 0 },
+            ],
+            { duration: 700, iterations: 2 },
+          );
+        setTimeout(() => ring.remove(), 1400);
+      }
+    }
     function finish() {
       if (!drag) return;
       drag.icon.remove();
@@ -420,40 +463,40 @@ export default {
       // Undo the portrait's tilt before checking cheek, eye and mouth hits.
       const x = (px - 400) / k + 11;
       const y = (py - chin) / k + x * 0.18;
-      if (!distance || Math.abs(x) > 134 || y < -180 || y > -5) return;
-      const side = x < 0 ? 'L' : 'R';
-      const lip = Math.abs(x - 5) < 45 && y > -68;
-      const cheek = Math.abs(x) > 16 && y > -113 && y < -44;
-      const star = Math.abs(x) > 28 && y < -71;
-      const key =
-        drag.brush === 3
-          ? lip
-            ? 'lip'
-            : star && y < -89
-              ? 'star' + side
-              : cheek
-                ? 'brush' + side
-                : null
-          : [cheek && 'brush' + side, lip && 'lip', star && 'star' + side][drag.brush];
-      if (!key) return;
-      const last = state.make[key];
-      if (drag.brush === 3) {
-        if (!last) return;
-        if (!drag.changed) remember();
-        delete state.make[key];
-      } else {
-        const col = colors[drag.color];
-        const n = last?.[0] === col ? last[1] : 0;
-        if (n === 1) return;
-        if (!drag.changed) remember();
-        state.make[key] = [col, Math.min(1, n + Math.min(30, distance) / 95)];
+      if (!distance && drag.started) return;
+      drag.started = true;
+      if (brush === 11 && !reduced() && Math.abs(x) < 115 && y > -182 && y < -5) {
+        drag.travel = (drag.travel ?? 40) + distance;
+        if (drag.travel > 25) {
+          drag.travel = 0;
+          const bubble = document.createElement('span');
+          bubble.className = 'foamDrop';
+          bubble.style.left = px / 8 + '%';
+          bubble.style.top = py / 8 + '%';
+          effects.append(bubble);
+          bubble.animate?.(
+            [
+              { transform: 'translate(-50%,-50%) scale(.5)' },
+              { transform: 'translate(-50%,-180%) scale(1.3)', opacity: 0 },
+            ],
+            { duration: 640 },
+          );
+          setTimeout(() => bubble.remove(), 640);
+        }
       }
-      drag.changed = true;
-      drawRoyal(ctx, images, state, 1);
+      if (applyPaint(state.make, drag, x, y, distance, remember)) drawRoyal(ctx, images, state, 1);
+    }
+    function iconFor(parent, i) {
+      if (i < 4) parent.innerHTML = tool(i + 4);
+      else {
+        const preview = document.createElement('canvas');
+        toolPreview(preview, i, color);
+        parent.append(preview);
+      }
     }
     canvas.addEventListener('pointerdown', (e) => {
       if (room !== 1 || !ready || drag) return;
-      if (brush === null || (brush !== 3 && color === null)) {
+      if (brush === null || (needsColor(brush) && color === null)) {
         speak(brush === null ? guides[1] : '색을 먼저 골라 봐.');
         return;
       }
@@ -461,12 +504,14 @@ export default {
       drawRoyal(ctx, images, state, room);
       canvas.setPointerCapture?.(e.pointerId);
       const icon = document.createElement('div');
+      effects.replaceChildren();
       icon.className = 'rubTool';
-      icon.innerHTML = tool(4 + brush);
+      iconFor(icon, brush);
       effects.append(icon);
       const r = canvas.getBoundingClientRect();
       drag = {
         icon,
+        cleaned: new Set(),
         id: e.pointerId,
         brush,
         color,
@@ -566,49 +611,39 @@ export default {
           ),
         );
       } else if (room === 1) {
-        const cosmetics = grid(2);
-        cosmetics.className += ' pickGrid';
-        rows(['볼 브러시', '립스틱', '별 반짝이', '지우개'], (name, i) =>
-          button(
+        const cosmetics = grid(4);
+        cosmetics.className += ' vanityKit';
+        scrollList(cosmetics, 'vanity');
+        kit.forEach(([name, hint], i) => {
+          const b = button(
             cosmetics,
             name,
-            tool(i + 4),
+            '',
             () => {
               brush = i;
-              if (i === 3) color = null;
               controls();
-              speak(
-                name +
-                  (i === 3
-                    ? '! 지울 곳을 문질러 줘.'
-                    : color === null
-                      ? '! 이제 색을 골라 봐.'
-                      : '! 이제 살살 문질러 봐.'),
-              );
+              showTarget();
+              speak(name + '! ' + (needsColor(i) && color === null ? '색을 골라 봐.' : hint));
             },
             brush === i,
-          ),
-        );
+          );
+          iconFor(b, i);
+        });
         const palette = grid(4);
-        palette.className += ' colourTray';
-        rows(['딸기', '복숭아', '분홍', '포도'], (name, i) =>
+        palette.className += ' colourTray vanityColors';
+        shadeNames.forEach((name, i) =>
           button(
             palette,
             name,
-            swatch(colors[i]),
+            swatch(shades[i]),
             () => {
-              if (brush === null || brush === 3) {
-                color = i;
-                brush = null;
-                controls();
-                speak(name + ' 색! 이제 붓이나 립스틱을 골라 봐.');
-                return;
-              }
               color = i;
+              if (brush !== null && !needsColor(brush)) brush = null;
               controls();
-              speak(name + ' 색! ' + ['볼을', '입술을', '눈 옆을'][brush] + ' 살살 문질러 봐.');
+              showTarget();
+              speak(name + ' 색! ' + (brush === null ? '이제 화장 도구를 골라 봐.' : kit[brush][1]));
             },
-            color === i,
+            i === color && brush !== 3 && brush !== 10 && brush !== 11,
           ),
         );
       } else if (room === 2) {

@@ -1,3 +1,4 @@
+import { detail } from './vanity.js';
 import { garment, rainbowAt, wardrobe, pieceId } from './wardrobe.js';
 import { eyelids } from './royal-motion.js';
 // The same drawing routine drives the game, camera and contact-sheet checks.
@@ -618,7 +619,8 @@ function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
   c.restore();
 }
 function cosmetics(c, s) {
-  for (const [key, paint] of Object.entries(s.make || {})) {
+  const order = (k) => (k.startsWith('brush') ? 0 : k.startsWith('stamp') ? 2 : 1);
+  for (const [key, paint] of Object.entries(s.make || {}).sort(([a], [b]) => order(a) - order(b))) {
     const [color, n] = paint;
     c.save();
     c.globalAlpha = n;
@@ -640,7 +642,7 @@ function cosmetics(c, s) {
       c.quadraticCurveTo(0, -20, 24, -58);
       c.quadraticCurveTo(3, -3, -30, -44);
       c.fill();
-    }
+    } else detail(c, key, paint, side);
     c.restore();
   }
 }
