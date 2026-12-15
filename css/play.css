@@ -1446,7 +1446,12 @@ dialog header {
  #princess .royalPanel .vanityColors button{height:100%;min-height:0;padding:2px}
  #princess .royalPanel .vanityKit{gap:5px;grid-auto-rows:max(55px,calc((100% - 10px)/3))}
 }
-.faceHint,.foamDrop{
+.faceHint{
  position:absolute;width:9%;aspect-ratio:1;transform:translate(-50%,-50%);border:3px dashed white;border-radius:50%;box-shadow:0 0 8px #eb9f56,inset 0 0 7px #ffbb70;
 }
-.foamDrop{width:5%;border:2px solid #fffe;background:radial-gradient(circle at 30% 25%,white 7%,#b3e4ff55 25%,#f8faffad 75%,#72e1ff);box-shadow:0 1px 5px #7398bb66}
+#princess .vanityColors .irisChoice {
+  background: radial-gradient(circle at 34% 29%, white 0 10%, transparent 12%),
+    radial-gradient(circle at 70% 59%, #fff9 0 4%, transparent 6%),
+    radial-gradient(circle, #241b31 0 34%, transparent 36%, transparent 61%, #312338 69%),
+    linear-gradient(#251a31, var(--iris) 52%, #fff3c0);
+}

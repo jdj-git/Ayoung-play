@@ -10,84 +10,115 @@ export const shades = [
   '#bc6277',
 ];
 export const shadeNames = ['딸기', '복숭아', '분홍', '포도', '하늘', '민트', '꿀', '장미'];
+export const eyeNames = [
+  '원래 갈색',
+  '진한 밤색',
+  '황금빛',
+  '풀잎 초록',
+  '바다 파랑',
+  '민트',
+  '보라',
+  '장미 분홍',
+];
+export const eyeColors = [
+  '#91461c',
+  '#443035',
+  '#e59a26',
+  '#70ad51',
+  '#348df5',
+  '#20bbaa',
+  '#975ae9',
+  '#ed609b',
+];
 export const kit = [
   ['볼 브러시', '양 볼을 살살 문질러 봐.', 'brush'],
   ['립스틱', '입술을 따라 쓱 칠해 봐.', 'lip'],
-  ['별 반짝이', '눈 옆에 별을 톡 찍어 봐.', 'star'],
-  ['지우개', '지우고 싶은 곳을 문질러 봐.', 'erase'],
-  ['눈꽃 섀도', '눈 위를 살살 칠해 봐.', 'shadow'],
-  ['주근깨', '코 옆에 콕 찍어 봐.', 'dots'],
-  ['하트', '볼에 하트를 콕 찍어 봐.', 'heart'],
-  ['꽃송이', '볼에 꽃을 피워 봐.', 'flower'],
-  ['나비', '볼에 나비를 앉혀 봐.', 'butterfly'],
-  ['보석', '볼에 보석을 콕 붙여 봐.', 'gem'],
-  ['무지개', '볼에 무지개를 띄워 봐.', 'arc'],
-  ['거품 세안', '얼굴을 쓱쓱 닦아서 화장을 씻어 봐.', 'wash'],
+  ['아이섀도', '눈 위를 살살 칠해 봐.', 'shadow'],
+  ['눈동자', '마음에 드는 눈 색을 골라 봐.', 'iris'],
+  ['지우개', '스티커나 화장을 하나씩 톡 지워 봐.', 'erase'],
+  ...[
+    ['하트', 'heart', 0],
+    ['꽃송이', 'flower', 2],
+    ['나비', 'butterfly', 3],
+    ['보석', 'gem', 4],
+    ['무지개', 'arc', 0],
+    ['리본', 'bow', 2],
+    ['토끼', 'bunny', 0],
+  ].map(([name, type, tint]) => [name, '얼굴 어디든 콕 붙여 봐.', type, tint]),
 ];
-export const needsColor = (i) => i !== 3 && i < 10;
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+export const needsColor = (i) => ['brush', 'lip', 'shadow'].includes(kit[i]?.[2]);
+export function upgradeMake(make) {
+  make.stickers ??= [];
+  for (const side of ['L', 'R']) {
+    const old = make['stamp' + side];
+    if (old) {
+      const [col, , type, u, y] = old;
+      make.stickers.push({ col, type, x: side === 'L' ? -u : u, y });
+    }
+    for (const key of ['stamp', 'dots', 'star']) delete make[key + side];
+  }
+}
 export function applyPaint(make, drag, x, y, distance, remember) {
-  if (Math.abs(x) > 118 || y < -182 || y > -5) return;
-  const type = kit[drag.brush][2],
-    side = x < 0 ? 'L' : 'R',
-    u = Math.abs(x);
+  const [, , type, tint] = kit[drag.brush];
+  const u = Math.abs(x),
+    side = x < 0 ? 'L' : 'R';
+  const change = () => {
+    if (!drag.changed) remember();
+    drag.changed = true;
+  };
+  // Store signed, head-relative positions, including the forehead and chin.
+  if (tint !== undefined) {
+    if (y > 1 || y < -238 || u > 109 || (x / 111) ** 2 + ((y + 119) / 124) ** 2 > 1.05) return;
+    change();
+    if (!drag.item) {
+      drag.item = { type, col: shades[drag.color] || shades[tint] };
+      make.stickers.push(drag.item);
+    }
+    drag.item.x = x;
+    drag.item.y = y;
+    return true;
+  }
+  if (type === 'erase') {
+    if (drag.changed) return;
+    let hit = -1,
+      best = 19;
+    make.stickers.forEach((v, i) => {
+      const d = Math.hypot(v.x - x, v.y - y);
+      if (d <= best) {
+        hit = i;
+        best = d;
+      }
+    });
+    if (hit >= 0) {
+      change();
+      make.stickers.splice(hit, 1);
+      return true;
+    }
+  }
+  if (u > 118 || y < -182 || y > -5) return;
   const lip = u < 46 && y > -68,
     cheek = u > 16 && y > -112 && y < -43,
     eye = u > 12 && y <= -103;
-  const stamp = drag.brush >= 6 && drag.brush <= 10;
+  if (type === 'erase') {
+    const key = lip && make.lip ? 'lip' : eye ? 'shadow' + side : cheek ? 'brush' + side : null;
+    if (!key || !make[key]) return;
+    change();
+    delete make[key];
+    return true;
+  }
   const key =
     type === 'lip'
       ? lip && 'lip'
       : type === 'shadow'
         ? eye && 'shadow' + side
-        : type === 'star'
-          ? u > 28 && y < -71 && 'star' + side
-          : type === 'dots'
-            ? y > -110 && y < -55 && 'dots' + side
-            : cheek && (stamp ? 'stamp' : type) + side;
-  const change = () => {
-    if (!drag.changed) remember();
-    drag.changed = true;
-  };
-  if (type === 'wash' || type === 'erase') {
-    const targets = Object.keys(make).filter((k) => {
-      if (k === 'lip') return lip;
-      if (!k.endsWith(side)) return false;
-      if (k.startsWith('shadow')) return eye;
-      if (k.startsWith('star')) return y < -83;
-      return y > -110 && y < -41;
-    });
-    if (!targets.length) return;
-    if (type === 'erase') {
-      // One layer per area per gesture, even when many move events fire.
-      const zone = lip ? 'mouth' : eye ? 'eye' + side : 'cheek' + side;
-      if (drag.cleaned.has(zone)) return;
-      drag.cleaned.add(zone);
-      const target = lip && make.lip ? 'lip' : targets.at(-1);
-      change();
-      delete make[target];
-    } else {
-      change();
-      for (const k of targets) delete make[k];
-    }
-    return true;
-  }
-  if (!key || (stamp && drag.stamped)) return;
-  const col = shades[drag.color] || shades[0];
-  if (stamp) {
-    change();
-    drag.stamped = true;
-    make[key] = [col, 1, type, clamp(u, 40, 67), clamp(y, -86, -64)];
-  } else {
-    const last = make[key],
-      n = last?.[0] === col ? last[1] : 0;
-    if (n === 1) return;
-    change();
-    make[key] = [
-      col,
-      ['star', 'dots'].includes(type) ? 1 : Math.min(1, n + (distance ? Math.min(30, distance) / 95 : 0.34)),
-    ];
-  }
+        : type === 'brush' && cheek && 'brush' + side;
+  if (!key) return;
+  const col = shades[drag.color],
+    last = make[key],
+    n = last?.[0] === col ? last[1] : 0;
+  if (n === 1) return;
+  change();
+  make[key] = [col, Math.min(1, n + (distance ? Math.min(30, distance) / 95 : 0.34))];
   return true;
 }
 function dot(c, x, y, r, col) {
@@ -181,39 +212,143 @@ function motif(c, type, col) {
       dot(c, 9 * d, 4, 3.6, '#fff');
       dot(c, 6 * d, 5, 2.5, '#f5faff');
     }
-  } else if (type === 'dots') {
-    for (const [x, y, r] of [
-      [-8, 1, 1.6],
-      [-4, -3, 1],
-      [0, 4, 1.2],
-      [3, -1, 1.7],
-      [8, 2, 1.1],
-      [9, -4, 1],
-    ])
-      dot(c, x, y, r, col);
-  } else if (type === 'wash') {
-    for (const [x, y, r] of [
-      [-5, 3, 6],
-      [6, 4, 4],
-      [3, -5, 6],
-      [-7, -7, 2.3],
-    ]) {
-      dot(c, x, y, r, '#75d4fcaa');
-      c.stroke();
-      dot(c, x - r * 0.35, y - r * 0.4, r * 0.25, 'white');
+  } else if (type === 'bow') {
+    for (const d of [-1, 1]) {
+      c.save();
+      c.scale(d, 1);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.lineTo(5, 11);
+      c.lineTo(7, 8);
+      c.lineTo(10, 9);
+      c.lineTo(5, 0);
+      finish();
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.bezierCurveTo(11, -15, 12, -6, 11, 2);
+      c.quadraticCurveTo(10, 7, 0, 0);
+      finish();
+      c.restore();
     }
-  } else if (type === 'shadow') {
-    dot(c, 0, 0, 11, '#b77945');
-    dot(c, 0, 0, 10, '#ffe7a9');
-    dot(c, 0, 0, 8.6, gloss(c, col));
-    for (const [x, y] of [
-      [-4, -3],
-      [4, 0],
-      [1, 5],
-    ])
-      dot(c, x, y, 0.9, 'white');
+    dot(c, 0, 0, 3.5, '#ffca4d');
+    c.stroke();
+    dot(c, -1, -1, 1.5, 'white');
+  } else if (type === 'bunny') {
+    for (const d of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(4 * d, -5, 3.6, 8, d * 0.22, 0, Math.PI * 2);
+      c.fillStyle = '#fff4ea';
+      c.fill();
+      c.beginPath();
+      c.ellipse(4 * d, -5, 1.8, 6, d * 0.22, 0, Math.PI * 2);
+      c.fillStyle = col;
+      c.fill();
+    }
+    dot(c, 0, 3, 9, '#fff7ec');
+    for (const d of [-1, 1]) {
+      dot(c, d * 3.7, 2, 1.2, '#592d36');
+      dot(c, d * 5.5, 5, 1.5, col);
+    }
+    dot(c, 0, 4, 1, '#a95667');
   }
   c.restore();
+}
+function eyeIcon(c, col, closed) {
+  c.lineCap = 'round';
+  c.lineJoin = 'round';
+  c.beginPath();
+  c.moveTo(-11, -1);
+  c.quadraticCurveTo(0, -15, 11, -1);
+  c.quadraticCurveTo(0, 11, -11, -1);
+  c.fillStyle = '#fff3e9';
+  c.fill();
+  if (!closed) {
+    dot(c, 0, -1, 7, '#482c37');
+    dot(c, 0, -1, 6.3, col);
+    dot(c, 0, -1, 3.5, '#281d32');
+    dot(c, -2, -4, 1.8, 'white');
+    dot(c, 3, 1, 1, 'white');
+  } else {
+    c.beginPath();
+    c.moveTo(-11, 0);
+    c.quadraticCurveTo(0, -16, 11, 0);
+    c.quadraticCurveTo(0, 8, -11, 0);
+    c.fillStyle = gloss(c, col);
+    c.fill();
+  }
+  c.strokeStyle = '#452234';
+  c.lineWidth = 1.4;
+  c.beginPath();
+  c.moveTo(-11, 0);
+  c.quadraticCurveTo(0, closed ? 8 : -15, 11, 0);
+  c.stroke();
+  for (let j = 0; j < 3; j++) {
+    c.beginPath();
+    c.moveTo(6 + j * 2, closed ? 3 - j : -5 + j * 2);
+    c.lineTo(8 + j * 2, closed ? 5 - j : -8 + j * 2);
+    c.stroke();
+  }
+  if (closed) {
+    c.rotate(0.83);
+    c.lineWidth = 3.5;
+    c.strokeStyle = '#ce7197';
+    c.beginPath();
+    c.moveTo(0, 4);
+    c.lineTo(0, 15);
+    c.stroke();
+    c.strokeStyle = '#ffc95f';
+    c.beginPath();
+    c.moveTo(0, 3);
+    c.lineTo(0, 7);
+    c.stroke();
+    dot(c, 0, 0, 3.8, '#77445a');
+    dot(c, 0, -1, 3.2, '#f8bfca');
+  }
+}
+export function drawIrises(c, index) {
+  if (!index || !eyeColors[index]) return;
+  // Use the portrait's existing iris texture and reflections, under blinking lids.
+  for (const [x, y] of [
+    [-61, -109.5],
+    [20, -126.5],
+  ]) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(-0.19);
+    c.beginPath();
+    c.moveTo(-16, -5);
+    c.bezierCurveTo(-11, -18, 10, -20, 16, -5);
+    c.lineTo(16, 10);
+    c.quadraticCurveTo(0, 15, -16, 11);
+    c.closePath();
+    c.clip();
+    const tint = c.createRadialGradient(0, 0, 0, 0, 0, 16);
+    const color = eyeColors[index];
+    for (const [t, a] of [
+      [0, '00'],
+      [0.34, '00'],
+      [0.56, 'ff'],
+      [0.87, 'ff'],
+      [1, '00'],
+    ])
+      tint.addColorStop(t, color + a);
+    c.fillStyle = tint;
+    c.globalCompositeOperation = 'color';
+    c.fillRect(-17, -17, 34, 34);
+    c.globalCompositeOperation = index === 1 ? 'multiply' : 'screen';
+    c.globalAlpha = index === 1 ? 0.64 : 0.29;
+    c.fillRect(-17, -17, 34, 34);
+    c.restore();
+  }
+}
+export function drawStickers(c, items) {
+  for (const { type, col, x, y } of items || []) {
+    c.save();
+    c.translate(x - 11, y - x * 0.18);
+    c.rotate(x * 0.002);
+    motif(c, type, col);
+    c.restore();
+  }
 }
 export function toolPreview(canvas, i, color) {
   canvas.width = canvas.height = 144;
@@ -223,22 +358,14 @@ export function toolPreview(canvas, i, color) {
   c.shadowColor = '#77354c45';
   c.shadowBlur = 4;
   c.shadowOffsetY = 3;
-  motif(c, kit[i][2], shades[color] || shades[[3, 7, 0, 2, 3, 4][i - 4]] || shades[0]);
+  const [, , type, tint] = kit[i];
+  if (type === 'iris') eyeIcon(c, eyeColors[color] || eyeColors[4], false);
+  else if (type === 'shadow') eyeIcon(c, shades[color] || shades[3], true);
+  else motif(c, type, shades[color] || shades[tint]);
 }
 export function detail(c, key, paint, side) {
-  const [col, , type, u, y] = paint;
-
-  if (key.startsWith('stamp')) {
-    c.translate(side * u - 11, y - side * u * 0.18);
-    c.rotate(side * 0.14);
-    motif(c, type, col);
-  } else if (key.startsWith('dots')) {
-    c.translate(side * 35 - 11, -87 - side * 6);
-    c.rotate(-0.18);
-    c.scale(side * 1.5, 1.32);
-    c.globalAlpha *= 0.8;
-    motif(c, 'dots', col);
-  } else if (key.startsWith('shadow')) {
+  const [col] = paint;
+  if (key.startsWith('shadow')) {
     c.translate(-19, -118);
     c.rotate(-0.19);
     c.translate(side * 48, side < 0 ? 1.5 : 0);

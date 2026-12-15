@@ -1,4 +1,4 @@
-import { detail } from './vanity.js';
+import { detail, drawIrises, drawStickers } from './vanity.js';
 import { garment, rainbowAt, wardrobe, pieceId } from './wardrobe.js';
 import { eyelids } from './royal-motion.js';
 // The same drawing routine drives the game, camera and contact-sheet checks.
@@ -621,16 +621,13 @@ function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
 function cosmetics(c, s) {
   const order = (k) => (k.startsWith('brush') ? 0 : k.startsWith('stamp') ? 2 : 1);
   for (const [key, paint] of Object.entries(s.make || {}).sort(([a], [b]) => order(a) - order(b))) {
+    if (key === 'iris' || key === 'stickers') continue;
     const [color, n] = paint;
     c.save();
     c.globalAlpha = n;
     let side = key.endsWith('L') ? -1 : 1;
     if (key.startsWith('brush')) mist(c, side * 57 - 12, -81 - side * 12, 26, 16, color + 'df');
-    else if (key.startsWith('star')) {
-      sparkle(c, side * 70 - 13, -90 - side * 13, 6, color);
-      sparkle(c, side * 61 - 13, -86 - side * 13, 4);
-      oval(c, side * 74 - 13, -81 - side * 13, 2, 2, 'white');
-    } else if (key === 'lip') {
+    else if (key === 'lip') {
       c.fillStyle = color + '96';
       c.beginPath();
       c.moveTo(-38, -53);
@@ -695,6 +692,7 @@ export function drawRoyal(c, images, s, room, pose = {}) {
     c.restore();
   }
   head(c, images, hair, tone, lag);
+  drawIrises(c, s.make?.iris);
   c.save();
   hairSpace(c);
   eyelids(c, blink);
@@ -744,6 +742,7 @@ export function drawRoyal(c, images, s, room, pose = {}) {
     c.restore();
   }
   cosmetics(c, s);
+  drawStickers(c, s.make?.stickers);
   if (s.ear != null) {
     const e = garment(c, images, s, 'ear');
     for (const d of [-1, 1]) c.drawImage(e, -12 + 92 * d - 11, -77 - 17 * d, 22, 33);
