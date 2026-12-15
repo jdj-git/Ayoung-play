@@ -1,3 +1,4 @@
+import { dyes, wardrobe, pieceId, garment } from './wardrobe.js';
 import { poseAt } from './royal-motion.js';
 import { CALL } from '../config.js';
 import { read, write } from '../play.js';
@@ -11,12 +12,10 @@ const names = ['미용실', '화장대', '드레스룸', '무도회'];
 const guides = [
   CALL + ' 안녕! 마음에 드는 머리를 골라 봐.',
   '붓이나 립스틱을 고르고, 색을 골라서 살살 문질러 봐!',
-  '드레스도 입고, 윗옷과 치마도 골라 봐. 구두도 신어 볼까?',
+  '입고 싶은 옷을 콕 눌러 봐. 아래 동그라미를 누르면 색이 바뀌어!',
   '무도회에 왔어! 빛나는 별 세 개를 찾아서 콕 눌러 줘.',
 ];
 const hairNames = ['긴 웨이브', '앞머리 단발', '진주 올림머리', '리본 양 갈래', '옆으로 묶은 머리'];
-const dresses = ['보라 별빛', '분홍 장미', '파란 눈꽃', '금빛 해바라기'];
-const pins = ['보라 리본', '보석 왕관', '꽃핀', '나비 핀'];
 const colors = ['#ff7c88', '#ff945f', '#ed63b4', '#b988fd'];
 const basics = { hair: 0, dress: 0, pin: null, top: 0, skirt: 0, shoe: 0, mode: 'gown', tone: 0 };
 const sprite = (key) => `<img alt="" draggable="false" src="${asset(key)}"/>`;
@@ -29,7 +28,7 @@ export default {
   intro: guides[0],
   mount({ stage, tools }) {
     const screen = stage.closest('.screen');
-    const state = { ...basics, make: {}, ...read('princess', {}) };
+    const state = { ...basics, make: {}, dyes: {}, ...read('princess', {}) };
     if (!state.portraitVersion && state.hair === 4) state.hair = 0;
     state.portraitVersion = 9;
     for (const [oldKey, targets] of Object.entries({
@@ -67,6 +66,43 @@ export default {
     const footer = document.createElement('div');
     footer.className = 'royalFoot';
     tools.append(nav, panel, footer);
+    const wide = matchMedia('(orientation: landscape) and (min-width: 700px)');
+    const dockNav = () => {
+      if (wide.matches) screen.querySelector('.bar').append(nav);
+      else if (nav.parentNode !== tools) tools.insertBefore(nav, panel);
+    };
+    dockNav();
+    wide.addEventListener?.('change', dockNav);
+    const historyByRoom = [[], [], []];
+    const pages = {};
+    function remember() {
+      const stack = historyByRoom[room];
+      if (!stack) return;
+      stack.push(JSON.stringify(state));
+      if (stack.length > 25) stack.shift();
+    }
+    function undo() {
+      const prior = historyByRoom[room]?.pop();
+      if (!prior) return;
+      const saved = JSON.parse(prior);
+      const keys = [['hair', 'tone'], ['make'], ['dress', 'top', 'skirt', 'pin', 'shoe', 'mode', 'dyes']][
+        room
+      ];
+      for (const key of keys) state[key] = saved[key];
+      if (room === 0) pages.hair = Math.floor(state.hair / 6);
+      if (room === 2) {
+        if (state.mode === 'gown' && [1, 2].includes(category)) category = 0;
+        if (state.mode === 'mix' && category === 0) category = 1;
+        const key = wardrobe[category][0];
+        const index = key === 'pin' ? (state.pin ?? 8) - 8 : state[key];
+        pages[key] = Math.floor(index / 4);
+      }
+      effects.replaceChildren();
+      render();
+      controls();
+      idleSoon();
+      speak('한 번 뒤로 돌아왔어!');
+    }
     const next = screen.querySelector('[data-act=done]');
     screen.querySelector('.camera').innerHTML = tool(15);
     function button(parent, label, html, act, on = false) {
@@ -74,7 +110,10 @@ export default {
       b.innerHTML = html;
       b.setAttribute('aria-label', label);
       b.className = 'royalBtn' + (on ? ' chosen' : '');
-      b.onclick = act;
+      if (on) b.setAttribute('aria-pressed', 'true');
+      b.onclick = () => {
+        if (!drag) act();
+      };
       parent.append(b);
       return b;
     }
@@ -171,6 +210,11 @@ export default {
           { duration: 550, easing: 'ease-in-out', fill: 'forwards' },
         );
         setTimeout(() => old.remove(), 570);
+      }
+      remember();
+      if (part === 'dyes' || room === 2) {
+        if (category === 0) state.mode = 'gown';
+        if (category === 1 || category === 2) state.mode = 'mix';
       }
       if (part) state[part] = value;
       render();
@@ -271,6 +315,7 @@ export default {
       drag.icon.remove();
       if (drag.changed) {
         write('princess', state);
+        controls();
         sfx.sparkle();
         burst(drag.x / 8, drag.y / 8, 5);
       }
@@ -310,11 +355,13 @@ export default {
       const last = state.make[key];
       if (drag.brush === 3) {
         if (!last) return;
+        if (!drag.changed) remember();
         delete state.make[key];
       } else {
         const col = colors[drag.color];
         const n = last?.[0] === col ? last[1] : 0;
         if (n === 1) return;
+        if (!drag.changed) remember();
         state.make[key] = [col, Math.min(1, n + Math.min(30, distance) / 95)];
       }
       drag.changed = true;
@@ -350,6 +397,7 @@ export default {
         if (drag && drag.id === e.pointerId) finish();
       });
     function controls() {
+      panel.dataset.room = String(room);
       nav.replaceChildren();
       panel.replaceChildren();
       footer.replaceChildren();
@@ -372,14 +420,45 @@ export default {
         panel.append(el);
         return el;
       }
+      // Cap each page at two rows even when the wardrobe grows.
+      function pageItems(labels, id, size, gridEl, draw) {
+        const total = Math.ceil(labels.length / size);
+        const page = Math.min(pages[id] || 0, total - 1);
+        labels.slice(page * size, (page + 1) * size).forEach((label, i) => draw(label, page * size + i));
+        if (total <= 1) return;
+        const turn = (delta) => {
+          pages[id] = (page + delta + total) % total;
+          controls();
+          sfx.pop();
+          speak('다른 것도 볼까?');
+        };
+        const pager = grid(3);
+        pager.className += ' bookPages';
+        button(pager, '앞으로', '‹', () => turn(-1));
+        const dots = document.createElement('div');
+        dots.textContent = page + 1 + ' / ' + total;
+        pager.append(dots);
+        button(pager, '더 보기', '›', () => turn(1));
+        let start;
+        gridEl.addEventListener('pointerdown', (e) => {
+          start = e.clientX;
+        });
+        gridEl.addEventListener('pointerup', (e) => {
+          if (start != null && Math.abs(start - e.clientX) > 50) turn(start > e.clientX ? 1 : -1);
+          start = null;
+        });
+        gridEl.addEventListener('pointercancel', () => {
+          start = null;
+        });
+      }
       const rows = (labels, fn) => labels.forEach(fn);
       if (room === 0) {
         const looks = grid(3);
+        looks.className += ' pickGrid hairPicks';
         const hair = (i) =>
           change('hair', i, hairNames[i] + '! 정말 잘 어울려!', [0, 2, 3, 1, 0][i], i === 1 ? 24 : 72, 29);
 
-        [0, 1, 2, 3, 4].forEach((i) => {
-          const name = hairNames[i];
+        pageItems(hairNames, 'hair', 6, looks, (name, i) => {
           const b = button(looks, name, '', () => hair(i), state.hair === i);
           if (ready) {
             const preview = document.createElement('canvas');
@@ -392,6 +471,7 @@ export default {
           }
         });
         const palette = grid();
+        palette.className += ' colourTray hairColours';
         rows(['밤색', '검정', '금빛', '분홍', '보라', '파랑', '민트', '밀크티'], (name, i) =>
           button(
             palette,
@@ -403,6 +483,7 @@ export default {
         );
       } else if (room === 1) {
         const cosmetics = grid(2);
+        cosmetics.className += ' pickGrid';
         rows(['볼 브러시', '립스틱', '별 반짝이', '지우개'], (name, i) =>
           button(
             cosmetics,
@@ -410,14 +491,22 @@ export default {
             tool(i + 4),
             () => {
               brush = i;
-              color = null;
+              if (i === 3) color = null;
               controls();
-              speak(name + (i === 3 ? '! 지울 곳을 문질러 줘.' : '! 이제 색을 골라 봐.'));
+              speak(
+                name +
+                  (i === 3
+                    ? '! 지울 곳을 문질러 줘.'
+                    : color === null
+                      ? '! 이제 색을 골라 봐.'
+                      : '! 이제 살살 문질러 봐.'),
+              );
             },
             brush === i,
           ),
         );
-        const palette = grid(2);
+        const palette = grid(4);
+        palette.className += ' colourTray';
         rows(['딸기', '복숭아', '분홍', '포도'], (name, i) =>
           button(
             palette,
@@ -425,7 +514,10 @@ export default {
             swatch(colors[i]),
             () => {
               if (brush === null || brush === 3) {
-                speak('먼저 붓이나 립스틱을 골라 봐.');
+                color = i;
+                brush = null;
+                controls();
+                speak(name + ' 색! 이제 붓이나 립스틱을 골라 봐.');
                 return;
               }
               color = i;
@@ -438,53 +530,79 @@ export default {
       } else if (room === 2) {
         const tabs = grid(5);
         tabs.className += ' closetTabs';
-        const keys = ['dress', 'top', 'skirt', 'shoe', 'pin'];
-        rows(['드레스', '윗옷', '치마', '신발', '머리 장식'], (name, i) =>
+        wardrobe.forEach(([key, name], i) => {
+          const icon = key === 'pin' ? tool(9) : sprite(key + (key === 'top' ? 1 : 0));
           button(
             tabs,
             name,
-            i === 4 ? tool(9) : sprite(keys[i] + state[keys[i]]),
+            icon + '<small>' + name + '</small>',
             () => {
               category = i;
               controls();
+              panel.scrollTop = 0;
               speak(name + ' 골라 볼까?');
             },
             category === i,
-          ),
-        );
+          );
+        });
+        const [key, name, items] = wardrobe[category];
         const choices = grid(2);
-        const key = keys[category];
-        rows(
-          [
-            dresses,
-            ['장미 블라우스', '바다 세일러', '민트 리본'],
-            ['보라 튜튜', '남색 주름치마', '분홍 꽃치마'],
-            ['장미 구두', '유리 구두', '레이스 부츠'],
-            pins,
-          ][category],
-          (label, i) => {
-            const value = category === 4 ? 8 + i : i;
-            button(
-              choices,
-              label,
-              category === 4 ? tool(value) : sprite(key + i),
-              () => {
-                if (category === 0) state.mode = 'gown';
-                else if (category < 3) state.mode = 'mix';
-                const remove = category === 4 && state.pin === value;
-                change(
-                  key,
-                  remove ? null : value,
-                  remove ? '장식을 뺐어!' : label + '!',
-                  null,
-                  50,
-                  [64, 39, 58, 89, 14][category],
-                );
-              },
-              state[key] === value && (category >= 3 || (category === 0) === (state.mode === 'gown')),
-            );
-          },
-        );
+        choices.className += ' pickGrid';
+        const active = category >= 3 || (category === 0) === (state.mode === 'gown');
+        const partY = [64, 39, 58, 89, 14][category];
+        pageItems(items, key, 4, choices, (label, i) => {
+          const value = key === 'pin' ? 8 + i : i;
+          const b = button(
+            choices,
+            label,
+            '',
+            () => {
+              const remove = key === 'pin' && state.pin === value;
+              change(key, remove ? null : value, remove ? '장식을 뺐어!' : label + '!', null, 50, partY);
+            },
+            active && state[key] === value,
+          );
+          if (ready) {
+            const img = garment(ctx, images, state, key, value);
+            const tile = document.createElement('canvas');
+            const scale = 320 / Math.max(img.width, img.height);
+            tile.width = Math.round(img.width * scale);
+            tile.height = Math.round(img.height * scale);
+            tile.getContext('2d').drawImage(img, 0, 0, tile.width, tile.height);
+            b.append(tile);
+          }
+        });
+        const palette = grid(6);
+        palette.className += ' colourTray outfitColours';
+        const id = pieceId(key, state[key]);
+        const wearing = active && state[key] != null;
+        dyes.forEach(([label, hex], i) => {
+          const b = button(
+            palette,
+            label,
+            hex ? swatch(hex) : '<i class="originalDye">↶</i>',
+            () => {
+              if (!wearing) {
+                speak(name + ' 그림을 먼저 눌러 줘!');
+                return;
+              }
+              if ((state.dyes[id] || 0) === i) {
+                speak(label + '!');
+                return;
+              }
+              change(
+                'dyes',
+                { ...state.dyes, [id]: i },
+                i ? label + '!' : '원래 색으로 돌아왔어!',
+                null,
+                50,
+                partY,
+              );
+            },
+            wearing && (state.dyes[id] || 0) === i,
+          );
+          if (!wearing) b.className += ' waiting';
+        });
       } else {
         const progress = grid(3);
         for (let i = 0; i < 3; i++) {
@@ -494,6 +612,7 @@ export default {
           progress.append(s);
         }
         const fun = grid(2);
+        fun.className += ' pickGrid';
         button(fun, '별 다시 찾기', littleStar, () => go(3));
         button(fun, '마법 가루', tool(3), () => {
           burst(25, 35);
@@ -502,6 +621,11 @@ export default {
         });
         button(fun, '사진 찍기', tool(15), () => screen.querySelector('.camera').click());
         button(fun, '옷 바꾸기', tool(13), () => go(2));
+      }
+      if (room !== 3) {
+        const back = button(footer, '한 번 되돌리기', '↶', undo);
+        back.className += ' undoLook';
+        back.disabled = !historyByRoom[room].length;
       }
       button(footer, room === 3 ? '다시 꾸미기' : '다음 방', tool([12, 13, 14, 0][room]) + ' ➜', () =>
         go((room + 1) % 4),

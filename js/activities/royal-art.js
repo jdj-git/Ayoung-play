@@ -1,3 +1,4 @@
+import { garment } from './wardrobe.js';
 import { eyelids } from './royal-motion.js';
 // The same drawing routine drives the game, camera and contact-sheet checks.
 // All anchors are in each sprite's original pixel coordinates.
@@ -167,7 +168,7 @@ function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
     c.fill();
     c.restore();
   }
-  c.drawImage(images['shoe' + s.shoe], -59, 455, 118, 88);
+  c.drawImage(garment(c, images, s, 'shoe'), -59, 455, 118, 88);
   if (s.shoe !== 2)
     for (const d of [-1, 1]) {
       c.save();
@@ -190,7 +191,7 @@ function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
   c.save();
   c.rotate(lean);
   if (s.mode === 'mix') {
-    const top = images['top' + s.top];
+    const top = garment(c, images, s, 'top');
     const blouse = () => c.drawImage(top, -114, -24, 228, 303);
     c.save();
     collarClip(c, 24, 0, 14);
@@ -200,7 +201,7 @@ function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
     c.translate(0, 160);
     c.rotate(-skirt);
     c.translate(0, -160);
-    c.drawImage(images['skirt' + s.skirt], -133, 128, 266, 263);
+    c.drawImage(garment(c, images, s, 'skirt'), -133, 128, 266, 263);
     c.restore();
     c.save();
     c.beginPath();
@@ -215,7 +216,7 @@ function outfit(c, images, s, { bend = 0, lean = 0, skirt = 0 }) {
     c.rotate(-skirt * 0.57);
     c.scale(0.76, [0.846, 0.846, 0.798, 0.805][s.dress]);
     collarClip(c, 26, -7, 23);
-    c.drawImage(images['dress' + s.dress], -x, -y);
+    c.drawImage(garment(c, images, s, 'dress'), -x, -y);
     c.restore();
   }
   c.restore();
@@ -310,7 +311,7 @@ export function drawRoyal(c, images, s, room, pose = {}) {
             [-115, -205],
           ][hair];
     const w = pin === 9 ? 150 : 76;
-    c.drawImage(images['tool' + pin], pinX - w / 2, pinY - w / 2, w, w);
+    c.drawImage(garment(c, images, s, 'pin'), pinX - w / 2, pinY - w / 2, w, w);
   }
   c.restore();
   if (glint) {
