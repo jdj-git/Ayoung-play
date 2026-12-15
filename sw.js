@@ -1,6 +1,6 @@
 // 한 번 열면 인터넷 없이도 놀 수 있게 파일을 저장해 둬요.
 // 파일을 고치면 VERSION 숫자를 올려 주세요.
-const VERSION = 'v15.1.0';
+const VERSION = 'v16.0.0';
 const CACHE = `ayoung-play-${VERSION}`;
 const FILES = [
   './',
@@ -39,7 +39,14 @@ const FILES = [
   'royal/bag7.webp',
   'royal/bag8.webp',
   'royal/bag9.webp',
-  'royal/cover0.webp',
+  'js/activities/charms.js',
+  'royal/charms.webp',
+  'royal/home0.webp',
+  'royal/home1.webp',
+  'royal/home2.webp',
+  'royal/home3.webp',
+  'royal/home4.webp',
+  'royal/home5.webp',
   'royal/curl.webp',
   'royal/dress0.webp',
   'royal/dress1.webp',

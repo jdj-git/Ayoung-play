@@ -23,10 +23,13 @@ export function poseAt(action, t) {
     lift,
     bend,
     blink: blink(t - (idle ? 120 : hop ? 540 : 355)),
+    joy: idle ? 0 : pulse(t, 40, 1020),
+    flutter:
+      (action === 'wing' ? 0.16 : hop ? 0.09 : 0.018) * (pulse(t, 50, 480) + 0.65 * pulse(t, 480, 540)),
     tilt: (idle ? 0.021 : cloth ? 0.082 : 0.13) * sway,
     hair: (idle ? 0.014 : 0.11) * (follow - sway) + lift * 0.0012,
-    lean: cloth ? 0.046 * sway : 0,
-    skirt: (cloth ? 0.135 : hop ? 0.058 : 0) * follow,
+    lean: (cloth ? 0.046 : idle ? 0.006 : 0.014) * sway,
+    skirt: (cloth ? 0.115 : hop ? 0.058 : idle ? 0.009 : 0.024) * follow,
     glint: idle ? 0 : pulse(t, 155, 880),
   };
 }

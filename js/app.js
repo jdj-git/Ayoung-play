@@ -1,7 +1,7 @@
 import { CHILD_NAME, CALL, NAME_I } from './config.js';
 import { speak } from './speech.js';
 import { sfx, unlockAudio } from './sfx.js';
-import { buildLayout, celebrate } from './ui.js';
+import { buildLayout, celebrate, icon } from './ui.js';
 import { startActivity, stopActivity, markDone, getStats, resetStats } from './stats.js';
 import coloring from './activities/coloring.js';
 import cake from './activities/cake.js';
@@ -10,12 +10,12 @@ import princess from './activities/princess.js';
 import { asset } from './activities/royal-art.js';
 
 import { garden, sea } from './activities/worlds.js';
-import { cover } from './art.js';
+
 import { pop, read, write } from './play.js';
 const ACTIVITIES = { coloring, princess, cake, puppy, garden, sea };
 const cards = [
   ['coloring', '그림 놀이', 'bunny', 'palette', '#ffd780', '#fff2bc'],
-  ['princess', '공주 미용실', 'girl', 'bow', '#efb1d7', '#ffe0ef'],
+  ['princess', '별빛 공주', 'girl', 'bow', '#efb1d7', '#ffe0ef'],
   ['cake', '케이크 꾸미기', 'cake', 'ice', '#ffb894', '#ffe2cc'],
   ['puppy', '강아지 옷장', 'puppy', 'heart', '#ceb8ff', '#efe2ff'],
   ['garden', '마법 정원', 'pot', 'butterfly', '#aee5a5', '#e3f9be'],
@@ -25,10 +25,12 @@ const names = Object.fromEntries(cards.map(([id, name]) => [id, name]));
 document.querySelector('.cards').innerHTML = cards
   .map(
     ([id, name, hero, side, a, b], i) =>
-      `<div class="tile" style="--color:${a};--pale:${b};--i:${i}"><button class="card" data-go="${id}">${id === 'princess' ? `<img class="royalCover" alt="" src="${asset('cover0')}"/>` : cover(hero, side)}<span>${name}</span></button><button class="tell" aria-label="${name} 듣기" data-tell="${id}">🔊</button></div>`,
+      `<div class="tile" style="--color:${a};--pale:${b};--i:${i}"><button class="card" data-go="${id}"><img class="playCover" alt="" draggable="false" src="${asset('home' + i)}"/><span>${name}</span></button><button class="tell" aria-label="${name} 듣기" data-tell="${id}">${icon('listen')}</button></div>`,
   )
   .join('');
-const intro = CALL + ', 하고 싶은 그림을 콕 눌러 봐. 소리 버튼을 누르면 이름을 들을 수 있어!';
+document.querySelector('#listen').innerHTML = icon('listen');
+document.querySelector('#albumBtn').innerHTML = icon('album');
+const intro = CALL + ', 어떤 놀이를 해 볼까? 마음에 드는 그림을 콕 눌러 봐.';
 document.querySelector('#listen').onclick = () => speak(intro);
 document.querySelectorAll('[data-tell]').forEach(
   (b) =>
@@ -100,7 +102,7 @@ function snapshot(stage, id) {
   svg.prepend(bg);
   const url =
     'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
-  storePhoto(url,id,stage);
+  storePhoto(url, id, stage);
 }
 function storePhoto(url, id, stage) {
   const next = [{ url, label: names[id] }, ...photos.filter((x) => x.url !== url)].slice(0, 20);
@@ -170,7 +172,9 @@ function goHome() {
       location.hash = '';
     }
   }
-  setTimeout(() => speak(`${CALL}, 또 뭐 하고 놀까?`), 150);
+  setTimeout(() => {
+    if (!location.hash) speak(`${CALL}, 또 뭐 하고 놀까?`);
+  }, 150);
 }
 
 window.addEventListener('hashchange', route);

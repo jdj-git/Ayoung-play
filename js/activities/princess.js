@@ -14,7 +14,7 @@ import { dyes, wardrobe, pieceId, garment } from './wardrobe.js';
 import { poseAt } from './royal-motion.js';
 import { CALL } from '../config.js';
 import { read, write } from '../play.js';
-import { speak } from '../speech.js';
+import { speak, pick } from '../speech.js';
 import { sfx } from '../sfx.js';
 import { celebrate } from '../ui.js';
 import { markDone } from '../stats.js';
@@ -94,6 +94,16 @@ export default {
     delete state.glow;
     upgradeMake(state.make);
     const images = {};
+    // Keep just the current outfit's hairstyle previews and one tile per garment.
+    const hairTiles = new Map(),
+      garmentTiles = new WeakMap();
+    let hairSignature;
+    let previousPraise;
+    function praise() {
+      const choices = ['잘 어울려!', '머리가 찰랑찰랑해!', '멋진 머리야!'];
+      previousPraise = pick(choices.filter((v) => v !== previousPraise));
+      return previousPraise;
+    }
     let room = 0,
       color = null,
       brush = null,
@@ -419,7 +429,9 @@ export default {
             celebrate('보석 액자가 열렸어! 카메라를 눌러 봐.');
           } else {
             sfx.pop();
-            speak(trips[id][2]);
+            speak(
+              trips[id][2] + (state.tripMarks[id] & (state.tripMarks[id] - 1) ? ' 하나 더 찾아볼까?' : ''),
+            );
           }
         });
         b.className = 'tripTarget';
@@ -556,7 +568,7 @@ export default {
       if ([0, 1, 4].includes(i)) parent.innerHTML = tool(i === 4 ? 7 : i + 4);
       else {
         const preview = document.createElement('canvas');
-        toolPreview(preview, i, i === 3 ? state.make.iris : color);
+        toolPreview(preview, i, i === 3 ? state.make.iris : color, images.charms);
         parent.append(preview);
       }
     }
@@ -642,19 +654,30 @@ export default {
         const looks = grid(3);
         looks.className += ' pickGrid hairPicks';
         const hair = (i) =>
-          change(
-            'hair',
-            i,
-            hairNames[i] + '! 정말 잘 어울려!',
-            [0, 2, 3, 1, 0][i % 5],
-            i === 1 ? 24 : 72,
-            29,
-          );
+          change('hair', i, hairNames[i] + '! ' + praise(), [0, 2, 3, 1, 0][i % 5], i === 1 ? 24 : 72, 29);
 
         scrollList(looks, 'hair');
+        const signature = JSON.stringify([
+          state.tone,
+          state.make,
+          state.dress,
+          state.mode,
+          state.top,
+          state.skirt,
+          state.shoe,
+          state.dyes,
+        ]);
+        if (hairSignature !== signature) {
+          hairSignature = signature;
+          hairTiles.clear();
+        }
         hairNames.forEach((name, i) => {
           const b = button(looks, name, '', () => hair(i), state.hair === i);
           previewWhenVisible(b, () => {
+            if (hairTiles.has(i)) {
+              b.append(hairTiles.get(i));
+              return;
+            }
             const preview = document.createElement('canvas');
             preview.width = preview.height = 170;
             const g = preview.getContext('2d');
@@ -666,6 +689,7 @@ export default {
               { ...state, hair: i, pin: null, wing: null, ear: null, neck: null, bag: null },
               0,
             );
+            hairTiles.set(i, preview);
             b.append(preview);
           });
         });
@@ -785,11 +809,16 @@ export default {
           );
           previewWhenVisible(b, () => {
             const img = garment(ctx, images, state, key, value);
+            if (garmentTiles.has(img)) {
+              b.append(garmentTiles.get(img));
+              return;
+            }
             const tile = document.createElement('canvas');
-            const scale = 320 / Math.max(img.width, img.height);
+            const scale = Math.min(1, 240 / Math.max(img.width, img.height));
             tile.width = Math.round(img.width * scale);
             tile.height = Math.round(img.height * scale);
             tile.getContext('2d').drawImage(img, 0, 0, tile.width, tile.height);
+            garmentTiles.set(img, tile);
             b.append(tile);
           });
         });
@@ -930,14 +959,19 @@ export default {
       );
     });
     go(0, false);
+    let loaded = 0;
+    stage.dataset.progress = '0%';
     stage.dataset.loading = 'yes';
     Promise.all(
       royalFiles.map(
         (key) =>
           new Promise((resolve, reject) => {
             const img = new Image();
+            img.decoding = 'async';
             img.onload = () => {
               images[key] = img;
+              if (++loaded % 8 === 0)
+                stage.dataset.progress = Math.round((100 * loaded) / royalFiles.length) + '%';
               resolve();
             };
             img.onerror = reject;
@@ -948,6 +982,7 @@ export default {
       .then(() => {
         ready = true;
         delete stage.dataset.loading;
+        delete stage.dataset.progress;
         idleSoon();
         controls();
         render();

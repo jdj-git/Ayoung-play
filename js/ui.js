@@ -2,6 +2,22 @@ import { speak, pick } from './speech.js';
 import { sfx } from './sfx.js';
 import { NAME_I, CALL } from './config.js';
 
+export function icon(key) {
+  const paths = {
+    listen:
+      '<path fill="#ef7694" d="M5 18H13L25 8V40L13 30H5Z"/><path d="M31 17Q38 24 31 31M37 10Q50 24 37 38"/>',
+    home: '<path fill="#ffd089" d="M9 21V41H39V21L24 8Z"/><path fill="#ff829a" d="M3 22L24 4L45 22L41 26L24 12L7 26Z"/><path fill="#fff6ee" d="M19 41V28Q24 22 29 28V41Z"/>',
+    album:
+      '<rect x="6" y="7" width="36" height="34" rx="6" fill="#bfe8fa"/><path fill="#7ccaa9" d="M6 31L17 19L27 30L33 24L42 33V37Q42 41 37 41H11Q6 41 6 37Z"/><circle cx="31" cy="16" r="4" fill="#ffde71"/>',
+    camera:
+      '<path fill="#f997ae" d="M4 15H13L17 9H31L35 15H44V39H4Z"/><circle cx="24" cy="26" r="9" fill="#fff"/><circle cx="24" cy="26" r="5" fill="#b3def8"/>',
+  };
+  return (
+    '<svg viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#733854" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">' +
+    paths[key] +
+    '</svg>'
+  );
+}
 export const SVGNS = 'http://www.w3.org/2000/svg';
 
 export function svgEl(tag, attrs = {}, parent) {
@@ -33,9 +49,9 @@ export const COLORS = [
 export function buildLayout(el, { title, onHome, onDone }) {
   el.innerHTML = `
     <header class="bar">
-      <button class="icon-btn" data-act="home" aria-label="처음으로">🏠</button>
+      <button class="icon-btn" data-act="home" aria-label="처음으로">${icon('home')}</button>
       <h2>${title}</h2>
-      <button class="round help" aria-label="다시 듣기">🔊</button><button class="round camera" aria-label="앨범에 저장">📷</button><button class="done-btn" data-act="done">다 했어! ⭐</button>
+      <button class="round help" aria-label="다시 듣기">${icon('listen')}</button><button class="round camera" aria-label="앨범에 저장">${icon('camera')}</button><button class="done-btn" data-act="done">다 했어! ⭐</button>
     </header>
     <div class="main">
       <div class="stage"></div>

@@ -561,23 +561,6 @@ dialog header {
     max-height: 42%;
   }
 }
-.royalCover {
-  flex: 1;
-  min-height: 0;
-  width: 100%;
-  object-fit: cover;
-  object-position: center 41%;
-  border-radius: 28px;
-  display: block;
-}
-.card:has(.royalCover) {
-  padding: 0;
-  position: relative;
-}
-.card:has(.royalCover) span {
-  position: absolute;
-  bottom: 5%;
-}
 #princess {
   background: linear-gradient(130deg, #fff9ed, #ffe1eb 60%, #efddff);
 }
@@ -1484,3 +1467,76 @@ dialog header {
 #princess .royalStars .tripTarget {animation:tripHint 1.8s ease-in-out infinite;box-shadow:0 0 0 3px #ffebad}
 @keyframes tripHint {0%,100% {box-shadow:0 0 0 1px #fff9}50%{box-shadow:0 0 0 6px #ffecac,0 0 22px white}}
 @media(prefers-reduced-motion:reduce){#princess .royalStars .tripTarget {animation:none}}
+/* v16 · 그림을 먼저 보는 놀이방 */
+:root{--berry:#943d69;--blossom:#fff8ec;--depth:0 4px 0 #dbabc06b,0 10px 22px #7e35661a}
+#home,.screen,#princess{
+ background:radial-gradient(ellipse at 0% 0%,#ffe8b5,transparent 47%),radial-gradient(ellipse at 100% 10%,#e1d5ff,transparent 47%),radial-gradient(ellipse at 50% 105%,#ffdae6,transparent 62%),#fff6ed;
+}
+#home{justify-content:center}
+#home .home-head,#home .cards{width:min(93%,141vh,1320px)}
+#home .home-head{padding:1.9vh 0 0}
+#homeTitle{color:#743857;letter-spacing:-.055em;text-shadow:0 3px white,0 5px 12px #af52682b}
+#homeTitle .name{color:#ce426b}
+#homeTitle:before,#homeTitle:after{color:#eaa43d}
+#home .cards{max-height:89vh;gap:clamp(14px,2.5vmin,33px);padding:2.4vh 0 3.6vh;min-height:360px}
+#home .tile{min-height:0;min-width:0}
+#home .card{
+ position:relative;isolation:isolate;padding:0;overflow:hidden;
+ border:clamp(4px,.7vmin,8px) solid #fffdf6;
+ border-radius:clamp(24px,4.5vmin,48px);
+ box-shadow:0 5px 0 var(--color),0 12px 21px #853e6426;
+}
+.playCover{position:absolute;inset:0;height:100%;width:100%;object-fit:cover;object-position:center 43%;pointer-events:none}
+#home .card[data-go="princess"] img{object-position:center 18%}
+#home .card[data-go="cake"] img{object-position:center 27%}
+#home .card span{
+ position:absolute;bottom:5%;padding:.24em .86em;color:#603349;background:linear-gradient(#fffefb,#fff4e8);
+ box-shadow:0 3px 0 #ac6b4480,0 3px 12px #55223830; border:2px solid white;
+ font-size:clamp(16px,3vmin,33px);font-weight:850;letter-spacing:-.05em;
+}
+.round,.icon-btn,.tell,.paint-actions button,.tab,.opt,.royalBtn{
+ border:2px solid #fffcf6;box-shadow:var(--depth);background:linear-gradient(#fff,#fff5ed);color:#713451
+}
+.round svg,.tell svg,.icon-btn svg{width:62%;height:62%;display:block}
+#home .tell{width:clamp(44px,6.4vmin,62px);right:5%;top:6%;background:#fffcf4ef;box-shadow:0 3px 7px #62334b40}
+.done-btn,#princess .royalFoot button:last-child{background:linear-gradient(#fff2b4,#ffcb71);box-shadow:0 4px 0 #e59955;color:#723d34;border:2px solid #fffad5}
+.panel,.rail,.stage,#princess .royalPanel,#album{border:3px solid #fffdf9;box-shadow:var(--depth)}
+.bar h2,#album h2{color:#713451}
+.tab.on,.opt.on,#princess .royalPanel .royalBtn.chosen,#princess .royalNav .royalBtn.chosen{
+ border-color:#db447c;background:linear-gradient(#fff5fd,#ffd8e7);box-shadow:0 3px 0 #cd4075,0 0 0 2px #fff;color:#7d274f
+}
+#princess .royalPanel .colourTray{background:linear-gradient(120deg,#f7e3f0,#efe3f7);border-radius:20px}
+#princess .royalPanel .scrollList{scroll-padding:6px;scrollbar-width:auto}
+#princess .royalPanel .scrollList::-webkit-scrollbar{width:8px}
+#princess .royalPanel .scrollList::-webkit-scrollbar-thumb{background:#ce7198;border-radius:10px}
+#princess .stage[data-loading=yes]:after{content:'✦  ' attr(data-progress);color:var(--berry);padding:14px 26px;background:#fffaf4;box-shadow:var(--depth);font-size:clamp(21px,3vw,36px);font-weight:800;border-radius:30px}
+#princess .royalStars .tripTarget {box-shadow:none}
+#princess .royalPanel .destination img{z-index:0}
+#princess .royalPanel .destination small{position:relative;z-index:1}
+#princess .royalPanel .destination:after {z-index:2}
+#princess .royalPanel .destination b{z-index:2}
+#princess .royalPanel .scrollList button{scroll-margin-block:8px}
+#princess .royalNav .royalBtn{touch-action:manipulation}
+button:focus-visible{outline:4px solid #734d97;outline-offset:2px}
+@media(orientation:landscape) and (min-width:700px){
+ #princess .royalPanel .colourTray button{min-height:46px}
+ #princess .royalPanel .scrollList.closetTabs button{min-height:60px}
+ #princess .royalNav{gap:clamp(6px,1vw,12px)}
+ #princess .royalPanel{padding:clamp(8px,1.2vh,16px)}
+ #princess .royalNav button{padding-inline:3px}
+ #princess .royalPanel .scrollList.pickGrid{grid-auto-rows:clamp(95px,20vh,174px)}
+}
+@media(orientation:portrait){
+ #home .cards{min-height:440px;max-height:87vh;gap:clamp(12px,2.2vmin,24px)}
+ #home .cards,#home .home-head{width:min(93%,79vh)}
+}
+@media(max-width:510px){
+ #home .tell{width:40px;right:4%;top:4%}
+ #home .card span{padding:.18em .45em;font-size:16px}
+ #home .home-head h1{font-size:clamp(19px,6.4vw,29px)}
+}
+@media(max-height:505px) and (orientation:landscape){
+ #home .cards{min-height:260px;gap:12px}
+ #home .card span{font-size:14px;padding:.1em .55em}
+ #home .tell{width:36px}
+}

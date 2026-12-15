@@ -11,7 +11,7 @@ const collars = [
   [283, 32],
 ];
 export const royalFiles = [
-  'cover0',
+  'charms',
   ...Array.from({ length: 6 }, (_, i) => 'trip' + i),
   ...wardrobe
     .flatMap(([key, , items]) => items.map((_, i) => pieceId(key, key === 'pin' ? i + 8 : i)))
@@ -341,6 +341,9 @@ function glove(c, images, side, x, y, angle) {
   c.scale(side, 1);
   c.translate(x, y);
   c.rotate(angle);
+  c.shadowColor = '#62253d55';
+  c.shadowBlur = 3;
+  c.shadowOffsetY = 2;
   c.drawImage(images.top0, 304, 345, 66, 88, -16, -5, 34, 48);
   c.restore();
 }
@@ -533,6 +536,9 @@ function separates(c, images, s, skirt) {
     c.closePath();
     c.clip();
   }
+  c.shadowColor = '#73394b55';
+  c.shadowBlur = 3;
+  c.shadowOffsetY = -1;
   c.drawImage(fittedSkirt(c, hem, s.skirt, width), -sw / 2, sy, sw, sh);
   c.restore();
   for (const side of [-1, 1]) {
@@ -711,6 +717,9 @@ function headband(c, source, pin, hair) {
   c.save();
   hairSpace(c);
   c.translate(cx, -high);
+  c.shadowColor = '#4c1d3159';
+  c.shadowOffsetY = 1.6;
+  c.shadowBlur = 2;
   c.drawImage(entry.layer, -width / 2, -above, width, above + lower);
   c.restore();
 }
@@ -749,6 +758,7 @@ export function drawRoyal(c, images, s, room, pose = {}) {
     c.scale(zoom, zoom);
     c.rotate(pose.lean || 0);
     c.translate(0, 53);
+    c.scale(1 - (pose.flutter || 0), 1);
     c.rotate(lag * 0.35);
     c.drawImage(garment(c, images, s, 'wing'), -298.5, -355 * joint, 597, 355);
     c.restore();
@@ -764,6 +774,15 @@ export function drawRoyal(c, images, s, room, pose = {}) {
   }
   head(c, images, hair, tone, lag);
   drawIrises(c, s.make?.iris);
+  if (pose.joy) {
+    c.save();
+    c.globalAlpha = pose.joy;
+    for (const side of [-1, 1]) {
+      mist(c, side * 57 - 12, -81 - side * 12, 25, 15, '#ff709468');
+      oval(c, side * 40 - 20, -123 - side * 8, 1.7, 1.7, '#fff9d7');
+    }
+    c.restore();
+  }
   c.save();
   hairSpace(c);
   eyelids(c, blink);
@@ -813,7 +832,7 @@ export function drawRoyal(c, images, s, room, pose = {}) {
     c.restore();
   }
   cosmetics(c, s);
-  drawStickers(c, s.make?.stickers);
+  drawStickers(c, s.make?.stickers, images.charms);
   if (s.ear != null) {
     const e = garment(c, images, s, 'ear');
     for (const d of [-1, 1]) c.drawImage(e, -12 + 92 * d - 11, -77 - 17 * d, 22, 33);
@@ -837,6 +856,9 @@ export function drawRoyal(c, images, s, room, pose = {}) {
     c.save();
     c.translate(px, py);
     c.rotate(-0.16);
+    c.shadowColor = '#53202d5e';
+    c.shadowBlur = 2;
+    c.shadowOffsetY = 1.5;
     c.drawImage(item, -w / 2, -h / 2, w, h);
     c.restore();
   }
@@ -856,5 +878,5 @@ export function drawRoyal(c, images, s, room, pose = {}) {
       if (y > 390 || Math.abs(x - 400) > 180) sparkle(c, x, y, 4 + (i % 6) * 2, '#fff8cf');
     }
   c.restore();
-  if (room === 4) tripArt(c, s, pose.tripTime);
+  if (room === 4) tripArt(c, s, images.charms, pose.tripTime);
 }

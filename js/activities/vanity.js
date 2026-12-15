@@ -1,3 +1,4 @@
+import { charm } from './charms.js';
 // Tools share the same face coordinates and artwork in all four rooms.
 export const shades = [
   '#ff536c',
@@ -156,7 +157,12 @@ function gloss(c, col) {
   g.addColorStop(1, '#9a466b');
   return g;
 }
-function motif(c, type, col) {
+const enamel = { heart: 11, flower: 12, butterfly: 13, gem: 14, bow: 15 };
+function motif(c, type, col, atlas) {
+  if (atlas && enamel[type]) {
+    charm(c, atlas, enamel[type], 25, col);
+    return;
+  }
   c.save();
   c.lineWidth = 1.1;
   c.lineJoin = 'round';
@@ -363,17 +369,17 @@ export function drawIrises(c, index) {
     c.restore();
   }
 }
-export function drawStickers(c, items) {
+export function drawStickers(c, items, atlas) {
   for (const { type, col, x, y, opacity = 1 } of items || []) {
     c.save();
     c.globalAlpha *= opacity;
     c.translate(x - 11, y - x * 0.18);
     c.rotate(x * 0.002);
-    motif(c, type, col);
+    motif(c, type, col, atlas);
     c.restore();
   }
 }
-export function toolPreview(canvas, i, color) {
+export function toolPreview(canvas, i, color, atlas) {
   canvas.width = canvas.height = 144;
   const c = canvas.getContext('2d');
   c.translate(72, 72);
@@ -384,7 +390,7 @@ export function toolPreview(canvas, i, color) {
   const [, , type, tint] = kit[i];
   if (type === 'iris') eyeIcon(c, eyeColors[color] || eyeColors[4], false);
   else if (type === 'shadow') eyeIcon(c, shades[color] || shades[3], true);
-  else motif(c, type, shades[color] || shades[tint]);
+  else motif(c, type, shades[color] || shades[tint], atlas);
 }
 export function detail(c, key, paint, side) {
   const [col] = paint;
