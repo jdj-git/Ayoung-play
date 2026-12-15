@@ -209,16 +209,11 @@ button:active {
   }
 }
 .opt.on,
-.thumb.on,
 .swatch.on,
 .tab.on,
-.rbtn.on,
 .panel,
-.rsub,
-.stage > .charsvg .char,
 .topping,
-.stage > svg:not(.charsvg),
-.scene {
+.stage > svg {
   animation: grow 0.33s ease-out;
   transform-origin: center;
   transform-box: fill-box;
@@ -304,8 +299,7 @@ button:active {
   width: 100%;
   height: 76px;
 }
-.opt.on,
-.thumb.on {
+.opt.on {
   border-color: #ef5781;
   background: #ffecf1;
 }
@@ -774,22 +768,18 @@ dialog header {
   width: 100%;
 }
 .royalFoot {
-  grid-template-columns: 1.3fr 1fr;
+  grid-template-columns: 1fr;
   padding-bottom: 6px;
 }
 .royalFoot button {
   flex-direction: row;
   gap: 6px;
-  font-size: 16px;
   white-space: nowrap;
   min-height: 54px;
-}
-.royalFoot button:last-child {
   background: #ffe599;
   font-size: 26px;
 }
-.royalFoot img,
-.royalFoot span {
+.royalFoot img {
   width: 38px;
   height: 38px;
   font-size: 30px;
@@ -843,16 +833,11 @@ dialog header {
   }
   .royalFoot {
     display: flex;
-    flex-direction: column-reverse;
-    justify-content: space-evenly;
+    flex-direction: column;
   }
   .royalFoot button {
-    flex-direction: column;
-    font-size: 13px;
     gap: 2px;
     flex: 1;
-  }
-  .royalFoot button:last-child {
     flex-direction: row;
     font-size: 18px;
   }
@@ -899,8 +884,6 @@ dialog header {
   .royalFoot button {
     font-size: 11px;
     white-space: normal;
-  }
-  .royalFoot button:last-child {
     flex-direction: column;
   }
   .royalGrid button {
@@ -925,8 +908,7 @@ dialog header {
     font-size: 12px;
     min-height: 42px;
   }
-  .royalFoot img,
-  .royalFoot span {
+  .royalFoot img {
     width: 28px;
     height: 28px;
     font-size: 24px;

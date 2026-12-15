@@ -503,9 +503,6 @@ export default {
         button(fun, '사진 찍기', tool(15), () => screen.querySelector('.camera').click());
         button(fun, '옷 바꾸기', tool(13), () => go(2));
       }
-      button(footer, '인형 미용실 열기', '<span>🎨</span> 인형 미용실', () => {
-        location.hash = 'doll';
-      });
       button(footer, room === 3 ? '다시 꾸미기' : '다음 방', tool([12, 13, 14, 0][room]) + ' ➜', () =>
         go((room + 1) % 4),
       );

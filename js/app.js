@@ -8,12 +8,11 @@ import cake from './activities/cake.js';
 import puppy from './activities/puppy.js';
 import princess from './activities/princess.js';
 import { asset } from './activities/royal-art.js';
-import doll from './activities/salon.js';
 
 import { garden, sea } from './activities/worlds.js';
 import { cover } from './art.js';
 import { pop, read, write } from './play.js';
-const ACTIVITIES = { coloring, doll, princess, cake, puppy, garden, sea };
+const ACTIVITIES = { coloring, princess, cake, puppy, garden, sea };
 const cards = [
   ['coloring', '그림 놀이', 'bunny', 'palette', '#ffd780', '#fff2bc'],
   ['princess', '공주 미용실', 'girl', 'bow', '#efb1d7', '#ffe0ef'],
@@ -23,7 +22,6 @@ const cards = [
   ['sea', '바다 친구들', 'fish', 'jelly', '#83d4f7', '#cef8ff'],
 ];
 const names = Object.fromEntries(cards.map(([id, name]) => [id, name]));
-names.doll = '인형 미용실';
 document.querySelector('.cards').innerHTML = cards
   .map(
     ([id, name, hero, side, a, b], i) =>
@@ -80,7 +78,7 @@ function snapshot(stage, id) {
     stage.drawPortrait(thumb.getContext('2d'));
     return storePhoto(thumb.toDataURL('image/jpeg', 0.86), id, stage);
   }
-  const src = stage.querySelector(id === 'doll' ? '.charsvg' : 'svg');
+  const src = stage.querySelector('svg');
   if (!src) return;
   const svg = src.cloneNode(true);
   svg.setAttributeNS('http://www.w3.org/2000/xmlns/', 'xmlns', 'http://www.w3.org/2000/svg');
@@ -95,22 +93,11 @@ function snapshot(stage, id) {
     y: view.y,
     width: view.width,
     height: view.height,
-    fill: id === 'doll' ? '#ffeaf5' : 'white',
+    fill: 'white',
     stroke: 'none',
   }))
     bg.setAttribute(attr, val);
   svg.prepend(bg);
-  if (id === 'doll') {
-    let scene = stage.querySelector('.scene svg').cloneNode(true);
-    for (const [attr, val] of Object.entries({
-      x: view.x,
-      y: view.y,
-      width: view.width,
-      height: view.height,
-    }))
-      scene.setAttribute(attr, val);
-    bg.after(scene);
-  }
   const url =
     'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
   storePhoto(url,id,stage);
@@ -137,7 +124,15 @@ function show(id) {
 }
 
 function route() {
-  const id = location.hash.slice(1);
+  // Keep existing home-screen shortcuts working after retiring the old salon.
+  const id = location.hash === '#doll' ? 'princess' : location.hash.slice(1);
+  if (location.hash === '#doll') {
+    try {
+      history.replaceState(history.state, '', '#princess');
+    } catch {
+      // Local files may restrict URL changes. The route still opens the princess.
+    }
+  }
   const act = Object.hasOwn(ACTIVITIES, id) ? ACTIVITIES[id] : null;
   if (!act) {
     stopActivity();
@@ -161,7 +156,7 @@ function route() {
   }
   show(id);
   startActivity(id);
-  speak(id === 'doll' || id === 'princess' ? el.querySelector('.stage').dataset.guide : act.intro);
+  speak(id === 'princess' ? el.querySelector('.stage').dataset.guide : act.intro);
 }
 
 function goHome() {
