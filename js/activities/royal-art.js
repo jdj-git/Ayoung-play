@@ -13,7 +13,7 @@ export const royalFiles = [
   ...wardrobe
     .flatMap(([key, , items]) => items.map((_, i) => pieceId(key, key === 'pin' ? i + 8 : i)))
     .filter((id) => !id.startsWith('tool') && !/^(dress[0-3]|(shoe|top|skirt)[0-2])$/.test(id)),
-  ...Array.from({ length: 15 }, (_, i) => 'wig' + (i + 5)),
+  ...Array.from({ length: 16 }, (_, i) => 'wig' + (i + 5)),
 
   'face',
   'wig4',
@@ -76,7 +76,7 @@ export const tones = [
 ];
 const cache = new WeakMap();
 function hairLayer(c, img, tone, index) {
-  if (tone === 0 && index === 5) return img;
+  if (tone === 0 && index === null) return img;
   let old = cache.get(img);
   if (old?.tone === tone) return old.layer;
   const layer =
@@ -99,7 +99,7 @@ function hairLayer(c, img, tone, index) {
     const rgb = solid ?? rainbowAt(((i / 4) % img.width) / img.width, i / a.length);
     const l = Math.pow(
       (a[i] * 0.32 + a[i + 1] * 0.55 + a[i + 2] * 0.13) / 255,
-      [1.38, 0.88, 1.85, 1.88, 0.88, 1.06][index] ?? 0.91,
+      index === null ? 1.06 : ([1.38, 0.88, 1.85, 1.88, 0.88][index] ?? 0.91),
     );
     for (let j = 0; j < 3; j++)
       a[i + j] = l < 0.46 ? rgb[j] * (0.18 + 1.78 * l) : rgb[j] + ((255 - rgb[j]) * (l - 0.46)) / 0.54;
@@ -117,33 +117,67 @@ function portrait(c, layer) {
 const fits = [null, [306, 326, 0.6], [258, 391, 0.59], [350, 350, 0.59], [323, 224, 0.865]];
 // Hair atlas anchors measured at the centre of each face opening.
 fits.push(
-  [156, 214, 1.33],
-  [159, 211, 1.47],
-  [157, 212, 1.23],
-  [155, 191, 1.49],
-  [157, 215, 1.28],
-  [157, 168, 1.54],
-  [157, 172, 1.53],
-  [158, 204, 1.39],
-  [160, 144, 1.69],
-  [159, 128, 1.74],
-  [162, 139, 1.52],
-  [160, 126, 1.76],
-  [154, 202, 1.34],
-  [158, 158, 1.47],
-  [120, 162, 1.51],
+  [261, 293, 1.04, 0.8],
+  [259, 286, 1.05, 0.81],
+  [157, 212, 1.18, 1.14],
+  [155, 188, 1.42, 1.36],
+  [253, 299, 0.92, 0.87],
+  [264, 165, 1.32, 1.15],
+  [157, 172, 1.45, 1.48],
+  [158, 204, 1.34, 1.28],
+  [260, 174, 1.33, 1.19],
+  [159, 124, 1.66, 1.65],
+  [162, 139, 1.47, 1.46],
+  [160, 117, 1.69, 1.68],
+  [154, 202, 1.29, 1.29],
+  [158, 158, 1.4, 1.45],
+  [120, 162, 1.43, 1.45],
+  [258, 196, 1.22, 1.05],
 );
 function hairSpace(c) {
   c.translate(-19, -118);
   c.rotate(-0.19);
 }
 function drawStyle(c, images, hair, tone) {
-  const [x, y, k] = fits[hair];
+  const [x, y, k, heightScale = k] = fits[hair];
   c.save();
   hairSpace(c);
-  c.scale(k, k);
+  if (hair === 10 || hair === 20) {
+    c.beginPath();
+    c.rect(-240, -390, 480, 467);
+    c.clip();
+  }
+  c.scale(k, heightScale);
   c.drawImage(hairLayer(c, images['wig' + hair], tone, hair), -x, -y);
   c.restore();
+}
+// Fade the outer edge of the forehead into the underlying skin gradient.
+// Keep facial features and the original cheek and chin outline untouched.
+const faces = new WeakMap();
+function blendedFace(c, source) {
+  if (faces.has(source)) return faces.get(source);
+  const layer =
+    c.canvas.ownerDocument?.createElement('canvas') ?? new c.canvas.constructor(source.width, source.height);
+  layer.width = source.width;
+  layer.height = source.height;
+  const g = layer.getContext('2d');
+  g.drawImage(source, 0, 0);
+  const pixels = g.getImageData(0, 0, source.width, source.height);
+  const cos = Math.cos(0.19),
+    sin = Math.sin(0.19);
+  for (let j = 0; j < source.height * 0.4; j++)
+    for (let i = 0; i < source.width; i++) {
+      const u = (i * 500) / source.width - 262,
+        v = (j * 680) / source.height - 198;
+      const x = cos * u - sin * v,
+        y = sin * u + cos * v;
+      if (y >= -8) continue;
+      const t = Math.max(0, Math.min(1, (y + 87) / 24, (91 - Math.abs(x)) / 17));
+      pixels.data[4 * (j * source.width + i) + 3] *= Math.max(t, Math.min(1, (y + 26) / 18));
+    }
+  g.putImageData(pixels, 0, 0);
+  faces.set(source, layer);
+  return layer;
 }
 export function head(c, images, hair, tone, lag = 0) {
   c.save();
@@ -153,7 +187,7 @@ export function head(c, images, hair, tone, lag = 0) {
   if (hair === 0) {
     c.drawImage(hairLayer(c, images.wig0, tone, 0), -285, -284, 509, 670);
     c.restore();
-    portrait(c, hairLayer(c, images.locks, tone, 5));
+    portrait(c, hairLayer(c, images.locks, tone, null));
     portrait(c, images.face);
     return;
   }
@@ -177,7 +211,7 @@ export function head(c, images, hair, tone, lag = 0) {
     [1, '#a8543b'],
   ])
     skin.addColorStop(t, col);
-  oval(c, 0, -21, 101, 99, skin);
+  oval(c, 0, -26, 101, 108, skin);
   c.restore();
   c.save();
   hairSpace(c);
@@ -192,7 +226,7 @@ export function head(c, images, hair, tone, lag = 0) {
   c.clip();
   c.rotate(0.19);
   c.translate(19, 118);
-  portrait(c, images.openface);
+  portrait(c, hair >= 5 ? blendedFace(c, images.openface) : images.openface);
   c.restore();
   drawStyle(c, images, hair, tone);
 }
@@ -437,7 +471,18 @@ export function drawRoyal(c, images, s, room, pose = {}) {
     c.translate(-110, -50);
     c.rotate(lag * 0.55);
     c.translate(110, 50);
-    portrait(c, hairLayer(c, images.curl, tone, 5));
+    portrait(c, hairLayer(c, images.curl, tone, null));
+    c.restore();
+  }
+  if (hair === 10 || hair === 20) {
+    c.save();
+    hairSpace(c);
+    c.beginPath();
+    c.rect(-225, 76.5, 450, 365);
+    c.clip();
+    const [ax, ay, k, h] = fits[hair];
+    c.scale(k, h);
+    c.drawImage(hairLayer(c, images['wig' + hair], tone, hair), -ax, -ay);
     c.restore();
   }
   cosmetics(c, s);
