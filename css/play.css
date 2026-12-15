@@ -1455,3 +1455,32 @@ dialog header {
     radial-gradient(circle, #241b31 0 34%, transparent 36%, transparent 61%, #312338 69%),
     linear-gradient(#251a31, var(--iris) 52%, #fff3c0);
 }
+#princess .royalNav {grid-template-columns:repeat(5,minmax(0,1fr))}
+#princess .royalNav button:last-child img,#princess .royalFoot img {border-radius:14px}
+#princess .royalStars .tripTarget {
+ width:17%;aspect-ratio:1;min-width:0;padding:0;animation:none;filter:none;border-radius:50%;background:transparent;
+}
+#princess .tripTarget:focus-visible {outline:5px solid white}
+#princess .royalPanel[data-room="4"] {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;overflow:hidden}
+#princess .royalPanel .destinations {grid-auto-rows:max(92px,calc((100% - 20px)/3));gap:10px;padding:4px}
+#princess .royalPanel .destination {position:relative;height:100%;max-height:none;aspect-ratio:auto;overflow:hidden;isolation:isolate;padding:0;border-radius:20px;justify-content:flex-end}
+#princess .destination img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 39%;z-index:-1}
+#princess .destination small {font-weight:800;font-size:clamp(13px,1.6vw,21px);text-shadow:0 1px 4px #422143;background:linear-gradient(transparent,#31133ece);width:100%;padding:16px 1px 6px;color:white}
+#princess .destination b {position:absolute;left:4px;top:4px;font-size:21px;filter:drop-shadow(0 1px 3px #583078)}
+#princess .royalPanel .tripActions button {height:clamp(48px,8vh,75px);aspect-ratio:auto;font-size:30px}
+#princess .royalPanel .tripActions .tripCount {font-size:clamp(14px,2vw,24px);color:#b44279}
+@media (orientation:portrait){
+ #princess .royalPanel[data-room="4"] {grid-template-columns:minmax(0,1fr) 21%;grid-template-rows:minmax(0,1fr);padding:4px;gap:4px}
+ #princess .royalPanel .destinations {grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-rows:max(76px,calc((100% - 6px)/2));gap:6px}
+ #princess .tripActions {grid-template-columns:1fr!important;overflow-y:auto;gap:4px}
+ #princess .royalPanel .tripActions button {height:100%;min-height:43px}
+ #princess .royalFoot button {font-size:13px;flex-direction:column}
+}
+@media(max-width:990px){#princess .royalNav small{display:none}#princess .royalNav button img{width:100%;object-fit:contain}}
+
+.tripDoor {position:absolute;top:0;height:100%;width:50%;box-sizing:border-box;background:linear-gradient(110deg,#843668,#f9a4bc 46%,#ab487a);border:5px solid #ffd699;box-shadow:inset 0 0 36px #883754}
+.tripDoor::before {content:'';position:absolute;inset:5% 9%;border:5px double #ffe3ac;border-radius:50% 50% 12px 12px/27% 27% 12px 12px}
+.tripDoor::after {content:'✦';position:absolute;top:40%;width:100%;text-align:center;color:#ffefaf;font-size:14cqh;text-shadow:0 0 15px white}
+#princess .royalStars .tripTarget {animation:tripHint 1.8s ease-in-out infinite;box-shadow:0 0 0 3px #ffebad}
+@keyframes tripHint {0%,100% {box-shadow:0 0 0 1px #fff9}50%{box-shadow:0 0 0 6px #ffecac,0 0 22px white}}
+@media(prefers-reduced-motion:reduce){#princess .royalStars .tripTarget {animation:none}}

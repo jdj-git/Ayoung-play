@@ -1,3 +1,4 @@
+import { tripArt } from './outing.js';
 import { detail, drawIrises, drawStickers } from './vanity.js';
 import { garment, rainbowAt, wardrobe, pieceId } from './wardrobe.js';
 import { eyelids } from './royal-motion.js';
@@ -11,6 +12,7 @@ const collars = [
 ];
 export const royalFiles = [
   'cover0',
+  ...Array.from({ length: 6 }, (_, i) => 'trip' + i),
   ...wardrobe
     .flatMap(([key, , items]) => items.map((_, i) => pieceId(key, key === 'pin' ? i + 8 : i)))
     .filter((id) => !id.startsWith('tool') && !/^(dress[0-3]|(shoe|top|skirt)[0-2])$/.test(id)),
@@ -30,8 +32,8 @@ export function asset(key) {
   return globalThis.royalPacked?.[key] || 'royal/' + key + '.webp';
 }
 export function layout(room) {
-  const k = [0.98, 1.76, 0.475, 0.475][room];
-  return { k, chin: [417, 647, 199, 199][room], zoom: k / 0.5 };
+  const k = [0.98, 1.76, 0.475, 0.475, 0.475][room];
+  return { k, chin: [417, 647, 199, 199, 199][room], zoom: k / 0.5 };
 }
 function oval(c, x, y, w, h, color) {
   c.beginPath();
@@ -650,7 +652,7 @@ export function drawRoyal(c, images, s, room, pose = {}) {
   c.save();
   c.scale(c.canvas.width / 800, c.canvas.height / 800);
   c.imageSmoothingQuality = 'high';
-  c.drawImage(images['room' + room], 0, 0, 800, 800);
+  c.drawImage(images[room === 4 ? 'trip' + s.trip : 'room' + room], 0, 0, 800, 800);
   if (room >= 2) {
     c.save();
     c.globalAlpha = 1 - lift / 58;
@@ -786,4 +788,5 @@ export function drawRoyal(c, images, s, room, pose = {}) {
       if (y > 390 || Math.abs(x - 400) > 180) sparkle(c, x, y, 4 + (i % 6) * 2, '#fff8cf');
     }
   c.restore();
+  if (room === 4) tripArt(c, s, pose.tripTime);
 }

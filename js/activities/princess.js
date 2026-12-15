@@ -1,3 +1,4 @@
+import { trips } from './outing.js';
 import {
   upgradeMake,
   eyeNames,
@@ -19,12 +20,13 @@ import { celebrate } from '../ui.js';
 import { markDone } from '../stats.js';
 import { drawRoyal, tones, layout, asset, royalFiles } from './royal-art.js';
 
-const names = ['미용실', '화장대', '드레스룸', '무도회'];
+const names = ['미용실', '화장대', '드레스룸', '무도회', '외출하기'];
 const guides = [
   CALL + ' 안녕! 위로 쓱 밀어서 머리 모양을 골라 봐.',
   '화장 도구를 골라 봐. 눈 색을 바꾸거나 얼굴에 스티커를 붙여 봐!',
   '옷을 위로 쓱 밀어 봐. 마음에 드는 옷을 누르고 아래에서 색을 골라 봐!',
   '무도회에 왔어! 빛나는 별 세 개를 찾아서 콕 눌러 줘.',
+  '어디로 놀러 갈까? 가고 싶은 곳을 골라 봐!',
 ];
 const hairNames = [
   '긴 웨이브',
@@ -75,6 +77,11 @@ export default {
   mount({ stage, tools }) {
     const screen = stage.closest('.screen');
     const state = { ...basics, make: {}, dyes: {}, ...read('princess', {}) };
+    state.trip ??= 0;
+    state.tripMarks ??= trips.map(() => 0);
+    state.tripGems ??= 0;
+    state.tripFrame ??= true;
+    const nextRoom = () => [1, 2, 4, 4, 2][room];
     if (!state.portraitVersion && state.hair === 4) state.hair = 0;
     state.portraitVersion = 9;
     for (const [oldKey, targets] of Object.entries({
@@ -241,7 +248,9 @@ export default {
           return;
         }
         if (time - previous >= 30) {
-          drawRoyal(ctx, images, state, room, poseAt(action, elapsed));
+          const pose = poseAt(action, elapsed);
+          if (room === 4 && action !== 'idle') pose.tripTime = elapsed / 1180;
+          drawRoyal(ctx, images, state, room, pose);
           previous = time;
         }
         animation = requestAnimationFrame(tick);
@@ -375,16 +384,91 @@ export default {
         b.style.animationDelay = -i * 0.3 + 's';
       });
     }
+    function outingGuide() {
+      const [name, hint] = trips[state.trip];
+      return (
+        name +
+        '! ' +
+        (state.tripMarks[state.trip] === 7 ? '다 모았어! 사진을 찍거나 다른 곳으로 가 볼까?' : hint)
+      );
+    }
+    function targets() {
+      stars.replaceChildren();
+      const id = state.trip;
+      const [, , , label, , spots] = trips[id];
+      spots.forEach(([x, y], i) => {
+        const bit = 1 << i;
+        if (state.tripMarks[id] & bit) return;
+        const b = button(stars, label + ' ' + (i + 1), '', () => {
+          if (!ready || room !== 4 || id !== state.trip || state.tripMarks[id] & bit) return;
+          state.tripMarks[id] |= bit;
+          state.tripLast = i;
+          const complete = state.tripMarks[id] === 7;
+          if (complete) {
+            state.tripGems |= 1 << id;
+            state.tripFrame = true;
+            markDone('princess');
+          }
+          stage.dataset.guide = outingGuide();
+          render();
+          targets();
+          controls();
+          burst(x / 8, y / 8, complete ? 15 : 6);
+          react(complete ? 'stars' : 'pin');
+          if (complete) {
+            celebrate('보석 액자가 열렸어! 카메라를 눌러 봐.');
+          } else {
+            sfx.pop();
+            speak(trips[id][2]);
+          }
+        });
+        b.className = 'tripTarget';
+        b.style.left = x / 8 + '%';
+        b.style.top = y / 8 + '%';
+      });
+    }
+    function chooseTrip(id) {
+      state.trip = id;
+      state.tripLast = null;
+      go(4, false);
+      if (!reduced())
+        canvas.animate?.(
+          [
+            { opacity: 0.5, transform: 'scale(.97)' },
+            { opacity: 1, transform: 'scale(1)' },
+          ],
+          { duration: 400 },
+        );
+      sfx.pop();
+      speak(outingGuide());
+    }
     function go(to, voice = true) {
       finish();
+      const entering = to === 4 && room !== 4;
       room = to;
-      stage.dataset.guide = guides[room];
+      stage.dataset.guide = room === 4 ? outingGuide() : guides[room];
       screen.querySelector('h2').textContent = names[room];
-      stage.style.backgroundImage = 'url("' + asset('room' + room) + '")';
-      next.textContent = room === 3 ? '↻ 다시' : '다음 ➜';
+      stage.style.backgroundImage = 'url("' + asset(room === 4 ? 'trip' + state.trip : 'room' + room) + '")';
+      next.textContent = room === 4 ? '옷 바꾸기' : room >= 2 ? '외출 ➜' : '다음 ➜';
       effects.replaceChildren();
       stars.replaceChildren();
       if (room === 3) starGame();
+      if (room === 4) {
+        targets();
+        if (entering && !reduced()) {
+          for (const side of [-1, 1]) {
+            const door = document.createElement('div');
+            door.className = 'tripDoor';
+            door.style.left = side < 0 ? '0' : '50%';
+            effects.append(door);
+            door.animate?.(
+              [{ transform: 'translateX(0)' }, { transform: 'translateX(' + side * 102 + '%)' }],
+              { duration: 750, easing: 'ease-in-out', fill: 'forwards' },
+            );
+            setTimeout(() => door.remove(), 770);
+          }
+        }
+      }
       render();
       controls();
       idleSoon();
@@ -392,7 +476,7 @@ export default {
       if (voice) {
         if (!reduced()) canvas.animate?.([{ opacity: 0.42 }, { opacity: 1 }], { duration: 420 });
         sfx.pop();
-        speak(guides[room]);
+        speak(room === 4 ? guides[4] + ' ' + outingGuide() : guides[room]);
         burst();
       }
     }
@@ -537,7 +621,7 @@ export default {
         button(
           nav,
           name,
-          tool([0, 12, 13, 14][i]) + '<small>' + name + '</small>',
+          (i === 4 ? sprite('trip3') : tool([0, 12, 13, 14][i])) + '<small>' + name + '</small>',
           () => {
             if (room === i) speak(guides[i]);
             else go(i);
@@ -739,6 +823,46 @@ export default {
           );
           if (!wearing) b.className += ' waiting';
         });
+      } else if (room === 4) {
+        const cards = grid(2);
+        cards.className += ' destinations';
+        scrollList(cards, 'trips');
+        trips.forEach(([name], i) => {
+          const done = state.tripGems & (1 << i);
+          const b = button(
+            cards,
+            name,
+            sprite('trip' + i) + '<small>' + name + '</small>' + (done ? '<b>💎</b>' : ''),
+            () => chooseTrip(i),
+            state.trip === i,
+          );
+          b.className += ' destination';
+        });
+        const actions = grid(3);
+        actions.className += ' tripActions';
+        button(actions, '다시 놀기', '↻', () => {
+          state.tripMarks[state.trip] = 0;
+          chooseTrip(state.trip);
+        });
+        const complete = state.tripMarks[state.trip] === 7;
+        const frameBtn = button(
+          actions,
+          '보석 액자',
+          complete ? '💎' : [1, 2, 4].map((bit) => (state.tripMarks[state.trip] & bit ? '●' : '○')).join(''),
+          () => {
+            if (!complete) {
+              speak(outingGuide());
+              return;
+            }
+            state.tripFrame = !state.tripFrame;
+            render();
+            controls();
+            sfx.pop();
+          },
+          complete && state.tripFrame,
+        );
+        if (!complete) frameBtn.className += ' tripCount';
+        button(actions, '사진 찍기', tool(15), () => screen.querySelector('.camera').click());
       } else {
         const progress = grid(3);
         for (let i = 0; i < 3; i++) {
@@ -758,13 +882,17 @@ export default {
         button(fun, '사진 찍기', tool(15), () => screen.querySelector('.camera').click());
         button(fun, '옷 바꾸기', tool(13), () => go(2));
       }
-      if (room !== 3) {
+      if (room < 3) {
         const back = button(footer, '한 번 되돌리기', '↶', undo);
         back.className += ' undoLook';
         back.disabled = !historyByRoom[room].length;
       }
-      button(footer, room === 3 ? '다시 꾸미기' : '다음 방', tool([12, 13, 14, 0][room]) + ' ➜', () =>
-        go((room + 1) % 4),
+      const out = nextRoom() === 4;
+      button(
+        footer,
+        out ? '외출하기' : room === 4 ? '옷 바꾸기' : '다음 방',
+        out ? sprite('trip3') + ' 외출 ➜' : tool([12, 13, 14, 0, 13][room]) + (room === 4 ? ' ↩' : ' ➜'),
+        () => go(nextRoom()),
       );
       // Wait until the palette and footer have taken their space before restoring.
       for (const [id, el] of lists) {
@@ -784,7 +912,7 @@ export default {
       'click',
       (ev) => {
         ev.stopImmediatePropagation();
-        go((room + 1) % 4);
+        go(nextRoom());
       },
       true,
     );
@@ -796,7 +924,9 @@ export default {
         (100 * (ev.clientX - bounds.left)) / bounds.width,
         (100 * (ev.clientY - bounds.top)) / bounds.height,
       );
-      speak(room === 3 && tally < 3 ? guides[3] : CALL + '! 나랑 놀아 줘서 고마워!');
+      speak(
+        room === 4 ? outingGuide() : room === 3 && tally < 3 ? guides[3] : CALL + '! 나랑 놀아 줘서 고마워!',
+      );
     });
     go(0, false);
     stage.dataset.loading = 'yes';
