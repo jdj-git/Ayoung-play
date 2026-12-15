@@ -314,25 +314,33 @@ export default {
         Array.from(switcher.children).forEach((b, i) => b.setAttribute('aria-pressed', String(!!i === showPings)));
         list.className = showPings ? 'ping-list' : '';
         const friends = Object.entries(pings).map(([key, it]) => ({
-          key, label: it.label, html: `<img alt="" src="${it.ref}"><span>${it.label}</span>`
+          key, label: it.label, html: `<img alt="" src="${it.ref}"><span>${key === 'ping36' ? '공주 하츄핑' : it.label}</span>`
         }));
+        if (showPings) {
+          const pick = (it) => selectPage(it);
+          const top = optionGrid(list, friends.slice(0,4), page, pick);
+          top.classList.add('royal-pings');
+          optionGrid(list, friends.slice(4), page, pick);
+          return;
+        }
         optionGrid(
           list,
-          showPings ? friends : Object.keys(pages).map((key) =>
+          Object.keys(pages).map((key) =>
             art[key]
               ? mini(key)
               : { key, emoji: key === 'blank' ? '📄' : pages[key].emoji, label: pages[key].label },
           ),
           page,
-          (it) => {
+          selectPage,
+        );
+        function selectPage(it) {
             page = it.key;
             write('last-page', page);
             refresh();
             pop(svg);
             tabs.select(page === 'blank' ? 2 : 1, false);
             speak(pings[page] ? it.label + '! 위에 있는 그림을 보고 색칠해 봐!' : it.label + (page === 'blank' ? '에 쓱쓱 그려 봐!' : '! 색을 고르고 콕 눌러 봐!'));
-          },
-        );
+          }
       }
       renderList();
     }

@@ -1576,3 +1576,9 @@ button:focus-visible{outline:4px solid #734d97;outline-offset:2px}
   .ping-ref {font-size:14px;padding:3px 6px}
   .book-switch {top:-12px;padding:4px 0 8px}
 }
+
+.ping-list .royal-pings {grid-template-columns:repeat(2,minmax(0,1fr))}
+.royal-pings .opt {background:#fff6e7;border-color:#f5d7a5}
+.royal-pings .opt img {height:clamp(76px,13vh,115px)}
+.royal-pings .opt span {font-size:clamp(14px,1.6vw,17px)}
+#coloring .ping-ref:not(.big) span {max-width:5em;word-break:keep-all}
