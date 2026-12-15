@@ -151,9 +151,13 @@ function drawStyle(c, images, hair, tone) {
   c.drawImage(hairLayer(c, images['wig' + hair], tone, hair), -x, -y);
   c.restore();
 }
-// Fade the outer edge of the forehead into the underlying skin gradient.
-// Keep facial features and the original cheek and chin outline untouched.
+// The forehead patch in openface has a rectangular bottom edge just above
+// the brows. Blend it into the temples in face coordinates, before drawing hair.
 const faces = new WeakMap();
+function smooth(a, b, x) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
 function blendedFace(c, source) {
   if (faces.has(source)) return faces.get(source);
   const layer =
@@ -165,16 +169,22 @@ function blendedFace(c, source) {
   const pixels = g.getImageData(0, 0, source.width, source.height);
   const cos = Math.cos(0.19),
     sin = Math.sin(0.19);
-  for (let j = 0; j < source.height * 0.4; j++)
+  for (let j = 0; j < source.height * 0.36; j++) {
     for (let i = 0; i < source.width; i++) {
-      const u = (i * 500) / source.width - 262,
-        v = (j * 680) / source.height - 198;
-      const x = cos * u - sin * v,
+      const u = ((i + 0.5) * 500) / source.width - 262,
+        v = ((j + 0.5) * 680) / source.height - 198;
+      const x = Math.abs(cos * u - sin * v),
         y = sin * u + cos * v;
-      if (y >= -8) continue;
-      const t = Math.max(0, Math.min(1, (y + 87) / 24, (91 - Math.abs(x)) / 17));
-      pixels.data[4 * (j * source.width + i) + 3] *= Math.max(t, Math.min(1, (y + 26) / 18));
+      if (y >= 22) continue;
+      const offset = 4 * (j * source.width + i);
+      // Keep the eyelids fully opaque while feathering the narrow cut above them.
+      const brow = 56 + 0.36 * (y + 52) + 0.003 * (y + 52) ** 2;
+      const inside = 1 - smooth(brow - 9, brow + 2, x);
+      const forehead = (1 - smooth(58, 81, x)) * (1 - smooth(-92, -63, y));
+      const mask = Math.max(inside, forehead, smooth(2, 22, y)) * smooth(-128, -93, y);
+      pixels.data[offset + 3] *= mask;
     }
+  }
   g.putImageData(pixels, 0, 0);
   faces.set(source, layer);
   return layer;
@@ -197,37 +207,29 @@ export function head(c, images, hair, tone, lag = 0) {
   hairSpace(c);
   if (hair === 1 || hair >= 5) {
     const shade = c.createRadialGradient(0, 10, 45, 0, 10, 140);
-    shade.addColorStop(0, tone === 8 ? '#a44974' : tones[tone]);
-    shade.addColorStop(1, '#26121f');
+    shade.addColorStop(0, '#844532');
+    shade.addColorStop(1, '#41221a');
     oval(c, 0, 3, hair >= 5 ? 111 : 135, hair >= 5 ? 93 : 105, shade);
   }
-  // Bridge the temples behind the brow line for open fringe silhouettes.
-  const skin = c.createLinearGradient(-98, 0, 98, 0);
+  // Continuous base under the feathered forehead and both temples.
+  c.save();
+  c.translate(0, -36);
+  c.scale(1, 1.14);
+  const skin = c.createRadialGradient(0, 0, 0, 0, 0, 107);
   for (const [t, col] of [
-    [0, '#a8543b'],
-    [0.17, '#e69875'],
-    [0.5, '#ffbd9c'],
-    [0.84, '#e39876'],
-    [1, '#a8543b'],
+    [0, '#ffbf9f'],
+    [0.32, '#fcb99b'],
+    [0.55, '#f4ac8b'],
+    [0.72, '#e69a79'],
+    [0.84, '#ce7b5c'],
+    [0.93, '#a44f33d2'],
+    [1, '#853e2d00'],
   ])
     skin.addColorStop(t, col);
-  oval(c, 0, -26, 101, 108, skin);
+  oval(c, 0, 0, 107, 103, skin);
   c.restore();
-  c.save();
-  hairSpace(c);
-  c.beginPath();
-  c.moveTo(-155, 160);
-  c.lineTo(-155, -12);
-  c.lineTo(-86, -12);
-  c.bezierCurveTo(-38, -126, 38, -126, 86, -12);
-  c.lineTo(155, -12);
-  c.lineTo(155, 160);
-  c.closePath();
-  c.clip();
-  c.rotate(0.19);
-  c.translate(19, 118);
-  portrait(c, hair >= 5 ? blendedFace(c, images.openface) : images.openface);
   c.restore();
+  portrait(c, blendedFace(c, images.openface));
   drawStyle(c, images, hair, tone);
 }
 // The back rim of each collar sits behind the continuous portrait.
