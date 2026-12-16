@@ -1599,3 +1599,18 @@ button:focus-visible{outline:4px solid #734d97;outline-offset:2px}
 }
 .ping-list .opt span {overflow-wrap:anywhere}
 .shelf .more {grid-column:1/-1;min-height:58px;font-size:20px;color:#873453;background:#ffdeee}
+
+.album-card > button:first-child {width:100%}
+.album-card:not(.large) .remove-photo {display:none}
+.shelf .remove-photo, .remove-confirm button {
+  min-height:52px; padding:10px 20px; border-radius:20px;
+  font-size:18px; background:#ffdfdf; color:#922338;
+}
+.shelf .remove-photo {margin-top:6px}
+.remove-confirm {width:min(92vw,420px);text-align:center;padding:18px}
+.remove-confirm img {width:100%;height:min(36dvh,240px);object-fit:contain;background:white;border-radius:20px}
+.remove-confirm h3 {margin:0 0 12px;font-size:24px}
+.remove-confirm p {margin:12px 0;font-size:16px}
+.remove-confirm div {display:flex;gap:14px}
+.remove-confirm button {flex:1;padding:8px}
+.remove-confirm button:first-child {background:#c9f6ec;color:#19564a}

@@ -11,7 +11,7 @@ import { asset } from './activities/royal-art.js';
 
 import { garden, sea } from './activities/worlds.js';
 
-import { prepareAlbum, savePhoto, photoPage } from './album.js';
+import { prepareAlbum, savePhoto, photoPage, deletePhoto } from './album.js';
 import { pop, read } from './play.js';
 const ACTIVITIES = { coloring, princess, cake, puppy, garden, sea };
 const cards = [
@@ -45,6 +45,41 @@ document.addEventListener('pointerdown', unlockAudio, { once: true });
 const album = document.querySelector('#album');
 const shelf = album.querySelector('.shelf');
 prepareAlbum().catch(() => {}); // Retry on the next interaction.
+function confirmRemoval(photo, card) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'remove-confirm';
+  dialog.setAttribute('aria-labelledby', 'remove-title');
+  dialog.innerHTML = `
+    <h3 id="remove-title">이 사진을 지울까?</h3>
+    <img alt="">
+    <p role="status">앨범에서 지우면 되돌릴 수 없어.</p>
+    <div><button autofocus>↩ 취소</button><button>🗑️ 지우기</button></div>`;
+  dialog.querySelector('img').src = photo.url;
+  const [cancel, confirm] = dialog.querySelectorAll('button');
+  cancel.onclick = () => dialog.close();
+  dialog.onclose = () => dialog.remove();
+  dialog.oncancel = event => { if (confirm.disabled) event.preventDefault(); };
+  confirm.onclick = async () => {
+    cancel.disabled = confirm.disabled = true;
+    try {
+      await deletePhoto(photo);
+    } catch {
+      cancel.disabled = confirm.disabled = false;
+      const message = '지우지 못했어. 다시 해 볼까?';
+      dialog.querySelector('p').textContent = message;
+      speak(message);
+      return;
+    }
+    dialog.close();
+    card.remove();
+    if (!shelf.children.length) shelf.innerHTML = '<p>📷 → 🖼️</p>';
+    speak('사진 한 장을 지웠어.');
+  };
+  document.body.append(dialog);
+  dialog.showModal();
+  speak('이 사진을 정말 지울까?');
+}
+
 async function openAlbum(before) {
   let photos, next;
   try {
@@ -58,20 +93,29 @@ async function openAlbum(before) {
   }
   if (before == null) shelf.replaceChildren();
   else shelf.querySelector('.more')?.remove();
-  photos.forEach(({ url, label }) => {
-    const b = document.createElement('button'),
-      image = new Image();
-    image.src = url;
-    image.alt = label;
-    b.append(image);
-    b.onclick = () => {
-      b.classList.toggle('large');
-      speak(label);
-      b.scrollIntoView({ block: 'nearest' });
+  photos.forEach(photo => {
+    const card = document.createElement('div');
+    card.className = 'album-card';
+    const view = document.createElement('button');
+    const image = new Image();
+    image.src = photo.url;
+    image.alt = photo.label;
+    view.append(image);
+    view.setAttribute('aria-expanded', 'false');
+    const remove = document.createElement('button');
+    remove.className = 'remove-photo';
+    remove.textContent = '🗑️ 사진 삭제';
+    remove.onclick = () => confirmRemoval(photo, card);
+    view.onclick = () => {
+      const large = card.classList.toggle('large');
+      view.setAttribute('aria-expanded', String(large));
+      speak(photo.label);
+      card.scrollIntoView({ block: 'nearest' });
     };
-    shelf.append(b);
+    card.append(view, remove);
+    shelf.append(card);
   });
-  if (!photos.length) shelf.innerHTML = '<p>📷 → 🖼️</p>';
+  if (!shelf.children.length) shelf.innerHTML = '<p>📷 → 🖼️</p>';
   if (next != null) {
     const more = document.createElement('button');
     more.className = 'more';

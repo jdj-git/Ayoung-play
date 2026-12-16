@@ -83,9 +83,25 @@ export function photoPage(before) {
         resolve({photos, next: cursor ? last : null});
         return;
       }
-      photos.push(cursor.value);
+      photos.push({ ...cursor.value, key: cursor.primaryKey });
       last = cursor.key;
       cursor.continue();
     };
+  }));
+}
+
+export function deletePhoto({key, url}) {
+  if (key == null) {
+    // Only used while the older local album is still being displayed.
+    const old = JSON.parse(localStorage.getItem(legacyKey));
+    if (!Array.isArray(old) || !old.some(p => p.url === url)) throw new Error('Album changed');
+    localStorage.setItem(legacyKey, JSON.stringify(old.filter(p => p.url !== url)));
+    return;
+  }
+  return prepareAlbum().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction('photos', 'readwrite');
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error);
+    tx.objectStore('photos').delete(key);
   }));
 }
