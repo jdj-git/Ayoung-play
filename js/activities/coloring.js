@@ -91,8 +91,13 @@ export default {
     if (page === 'blank') mode = 'pen';
     const book = {},
       history = {};
+    let season = 0;
+    function paintKey() {
+      // Replaced outlines use different fill indices. Preserve earlier drawings separately.
+      return (pings[page] && Number(page.slice(4)) < 36 ? 'paint-v17-' : 'paint-') + page;
+    }
     function persist() {
-      write('paint-' + page, state);
+      write(paintKey(), state);
     }
     function undoPoint() {
       const stack = (history[page] ??= []);
@@ -172,7 +177,7 @@ export default {
       }
     }
     function draw() {
-      state = book[page] ??= read('paint-' + page, { fills: {}, lines: [] });
+      state = book[page] ??= read(paintKey(), { fills: {}, lines: [] });
       stage.innerHTML = `<svg viewBox="0 0 400 420"><defs><linearGradient id="magicPen" gradientUnits="userSpaceOnUse" x1="0" x2="115" y1="0" y2="72" spreadMethod="reflect">${['#ff5688', '#ff993d', '#ffdc34', '#50d696', '#52baf9', '#9760e5'].map((v, i) => `<stop offset="${i / 5}" stop-color="${v}"/>`).join('')}</linearGradient></defs>${(pings[page] || pages[page]).svg}<g class="lines" pointer-events="none"></g></svg>`;
       svg = stage.querySelector('svg');
       layer = svg.querySelector('.lines');
@@ -313,14 +318,34 @@ export default {
         list.replaceChildren();
         Array.from(switcher.children).forEach((b, i) => b.setAttribute('aria-pressed', String(!!i === showPings)));
         list.className = showPings ? 'ping-list' : '';
-        const friends = Object.entries(pings).map(([key, it]) => ({
-          key, label: it.label, html: `<img alt="" src="${it.ref}"><span>${key === 'ping36' ? '공주 하츄핑' : it.label}</span>`
-        }));
         if (showPings) {
-          const pick = (it) => selectPage(it);
-          const top = optionGrid(list, friends.slice(0,4), page, pick);
-          top.classList.add('royal-pings');
-          optionGrid(list, friends.slice(4), page, pick);
+          const filters = document.createElement('div');
+          filters.className = 'ping-seasons';
+          list.appendChild(filters);
+          [null, 'ping0', 'ping74', 'ping86', 'ping104', 'ping119', 'ping36'].forEach((key, i) => {
+            const button = document.createElement('button');
+            const title = i ? '시즌 ' + i : '모두 보기';
+            button.setAttribute('aria-label', title);
+            button.setAttribute('aria-pressed', String(i === season));
+            button.innerHTML = i ? `<img src="${pings[key].ref}" alt=""><b>${i}</b>` : '전체';
+            button.onclick = () => {
+              season = i;
+              sfx.tap();
+              speak(title);
+              renderList();
+            };
+            filters.appendChild(button);
+          });
+          const friends = Object.entries(pings)
+            .filter(([, it]) => !season || it.season === season)
+            .map(([key, it]) => ({
+              key, label: it.label,
+              html: `<img loading="lazy" alt="" src="${it.ref}"><span>${key === 'ping36' ? '공주 하츄핑' : it.label}</span>`
+            }));
+          if (!season || season === 6) {
+            optionGrid(list, friends.splice(0, 4), page, selectPage).classList.add('royal-pings');
+          }
+          optionGrid(list, friends, page, selectPage);
           return;
         }
         optionGrid(

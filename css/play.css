@@ -1582,3 +1582,19 @@ button:focus-visible{outline:4px solid #734d97;outline-offset:2px}
 .royal-pings .opt img {height:clamp(76px,13vh,115px)}
 .royal-pings .opt span {font-size:clamp(14px,1.6vw,17px)}
 #coloring .ping-ref:not(.big) span {max-width:5em;word-break:keep-all}
+
+.ping-seasons {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(48px,1fr));
+  gap:5px; margin:4px 0 12px;
+}
+.ping-seasons button {
+  position:relative; padding:2px; background:white; color:#873453;
+  border:2px solid #f8dae6; border-radius:16px; min-height:54px; font-size:16px;
+}
+.ping-seasons button[aria-pressed=true] {background:#ffe0ee;border-color:#ed639a}
+.ping-seasons img {display:block;height:44px}
+.ping-seasons b {
+  position:absolute; bottom:0; right:0; background:#ad3c71; color:white;
+  border-radius:50%; font-size:13px; width:19px; line-height:19px;
+}
+.ping-list .opt span {overflow-wrap:anywhere}
