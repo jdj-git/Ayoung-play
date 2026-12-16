@@ -1598,3 +1598,4 @@ button:focus-visible{outline:4px solid #734d97;outline-offset:2px}
   border-radius:50%; font-size:13px; width:19px; line-height:19px;
 }
 .ping-list .opt span {overflow-wrap:anywhere}
+.shelf .more {grid-column:1/-1;min-height:58px;font-size:20px;color:#873453;background:#ffdeee}

@@ -1,6 +1,6 @@
 // 한 번 열면 인터넷 없이도 놀 수 있게 파일을 저장해 둬요.
 // 파일을 고치면 VERSION 숫자를 올려 주세요.
-const VERSION = 'v17.0.0';
+const VERSION = 'v17.1.0';
 const CACHE = `ayoung-play-${VERSION}`;
 const FILES = [
   'js/activities/pings.js',
@@ -17,6 +17,7 @@ const FILES = [
   'js/play.js',
   'js/activities/worlds.js',
   'js/app.js',
+  'js/album.js',
   'js/activities/princess.js',
   'js/activities/vanity.js',
   'js/activities/outing.js',

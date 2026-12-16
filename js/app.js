@@ -11,7 +11,8 @@ import { asset } from './activities/royal-art.js';
 
 import { garden, sea } from './activities/worlds.js';
 
-import { pop, read, write } from './play.js';
+import { prepareAlbum, savePhoto, photoPage } from './album.js';
+import { pop, read } from './play.js';
 const ACTIVITIES = { coloring, princess, cake, puppy, garden, sea };
 const cards = [
   ['coloring', '그림 놀이', 'bunny', 'palette', '#ffd780', '#fff2bc'],
@@ -43,9 +44,20 @@ document.querySelectorAll('[data-tell]').forEach(
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 const album = document.querySelector('#album');
 const shelf = album.querySelector('.shelf');
-let photos = read('photos', []);
-function openAlbum() {
-  shelf.replaceChildren();
+prepareAlbum().catch(() => {}); // Retry on the next interaction.
+async function openAlbum(before) {
+  let photos, next;
+  try {
+    ({ photos, next } = await photoPage(before));
+  } catch {
+    photos = read('photos', []);
+    if (before != null || !photos.length) {
+      speak('앨범을 열 수 없어. 잠시 뒤에 다시 눌러 줘.');
+      return;
+    }
+  }
+  if (before == null) shelf.replaceChildren();
+  else shelf.querySelector('.more')?.remove();
   photos.forEach(({ url, label }) => {
     const b = document.createElement('button'),
       image = new Image();
@@ -60,14 +72,27 @@ function openAlbum() {
     shelf.append(b);
   });
   if (!photos.length) shelf.innerHTML = '<p>📷 → 🖼️</p>';
+  if (next != null) {
+    const more = document.createElement('button');
+    more.className = 'more';
+    more.textContent = '⬇️ 더 보기';
+    more.onclick = async () => {
+      more.disabled = true;
+      await openAlbum(next);
+      more.disabled = false;
+    };
+    shelf.append(more);
+  }
+  if (before != null) return;
   album.showModal();
+  album.scrollTop = 0;
   speak(
     photos.length
       ? '아영이의 작품이야! 크게 보고 싶은 그림을 눌러 봐.'
       : '카메라를 누르면 여기에 그림이 모여!',
   );
 }
-document.querySelector('#albumBtn').onclick = openAlbum;
+document.querySelector('#albumBtn').onclick = () => openAlbum();
 album.querySelector('button').onclick = () => album.close();
 function snapshot(stage, id) {
   if (id === 'princess') {
@@ -104,13 +129,15 @@ function snapshot(stage, id) {
     'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
   storePhoto(url, id, stage);
 }
-function storePhoto(url, id, stage) {
-  const next = [{ url, label: names[id] }, ...photos.filter((x) => x.url !== url)].slice(0, 20);
-  if (!write('photos', next)) {
-    speak('저장할 자리가 부족해. 엄마 아빠를 불러 줘.');
+async function storePhoto(url, id, stage) {
+  try {
+    await savePhoto({ url, label: names[id] });
+  } catch (error) {
+    speak(error.name === 'QuotaExceededError'
+      ? '저장할 자리가 부족해. 엄마 아빠를 불러 줘.'
+      : '사진을 저장하지 못했어. 잠시 뒤에 다시 눌러 줘.');
     return;
   }
-  photos = next;
   sfx.sparkle();
   pop(stage);
   speak('찰칵! 앨범에 담았어!');
